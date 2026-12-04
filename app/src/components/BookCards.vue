@@ -10,9 +10,10 @@
                             <!-- 角标只保留一个，按「有声书 > 实体书 > 分享」取最高优先级。
                                  原来是三个角标分别压在封面左右两个角上，其中「多选」单选框与
                                  「有声书」角标同坐标且 z-index 更高，音频页开多选时有声书标记直接被吃掉。 -->
-                            <div v-if="coverBadge(book)" class="cover-badge" :style="{ backgroundColor: coverBadge(book).color }">
+                            <div v-if="coverBadge(book)" class="cover-badge" :class="{ 'cover-badge--paired': hasCoverBadgeSlot }" :style="{ backgroundColor: coverBadge(book).color }">
                                 <v-icon small color="white">{{ coverBadge(book).icon }}</v-icon>
                             </div>
+                            <slot name="cover-badge" :book="book"></slot>
                             <!-- 实体书角标（模块关闭时隐藏，书本身仍在书库里） -->
                             <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge" :class="{ 'badge-shifted': book.shared }">
                                 <v-icon small color="white">mdi-bookshelf</v-icon>
@@ -103,6 +104,9 @@ export default {
                 }
                 return b;
             }).filter(Boolean); // 过滤掉空对象
+        },
+        hasCoverBadgeSlot() {
+            return !!this.$slots['cover-badge'];
         },
     },
     methods: {
@@ -353,10 +357,8 @@ export default {
     display: flex;
     width: 100%;
     aspect-ratio: 3/4;
-    /* 圆角必须同时写在容器上：封面（v-img）带 12px 内联圆角，hover 放大 1.06 后会
-       溢出这一层；容器若仍是直角，overflow:hidden 的裁切边界也就是直角，四角被
-       削平，看起来像「圆角被卡掉了」。把裁切边界做成同半径圆角即可 */
-    border-radius: 12px;
+    /* 半径跟随 --app-radius：容器写死更大会成为封面的最小圆角 */
+    border-radius: var(--app-radius, 4px);
     overflow: hidden;
 }
 .book-img-container .v-image {
@@ -378,6 +380,9 @@ export default {
     justify-content: center;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
     z-index: 3;
+}
+.cover-badge--paired {
+    left: 30px;
 }
 .col-book-info {
     padding: 0;

@@ -266,6 +266,10 @@
   content: "\F0679";
 }
 
+.mdi-calendar-remove::before {
+  content: "\F00F4";
+}
+
 .mdi-calendar-week-begin::before {
   content: "\F0A34";
 }
@@ -458,10 +462,6 @@
   content: "\F0193";
 }
 
-.mdi-content-save-outline::before {
-  content: "\F0818";
-}
-
 .mdi-copyright::before {
   content: "\F05E6";
 }
@@ -476,6 +476,10 @@
 
 .mdi-crosshairs-gps::before {
   content: "\F01A4";
+}
+
+.mdi-database::before {
+  content: "\F01BC";
 }
 
 .mdi-database-outline::before {
@@ -550,6 +554,18 @@
   content: "\F01EE";
 }
 
+.mdi-email-check::before {
+  content: "\F0AB1";
+}
+
+.mdi-email-search::before {
+  content: "\F0961";
+}
+
+.mdi-email-search-outline::before {
+  content: "\F0962";
+}
+
 .mdi-email-send::before {
   content: "\F10DC";
 }
@@ -574,6 +590,10 @@
   content: "\F0B96";
 }
 
+.mdi-file::before {
+  content: "\F0214";
+}
+
 .mdi-file-code-outline::before {
   content: "\F102B";
 }
@@ -584,10 +604,6 @@
 
 .mdi-file-document::before {
   content: "\F0219";
-}
-
-.mdi-file-document-edit-outline::before {
-  content: "\F0DC9";
 }
 
 .mdi-file-document-outline::before {
@@ -642,6 +658,10 @@
   content: "\F0DCE";
 }
 
+.mdi-folder-move::before {
+  content: "\F0252";
+}
+
 .mdi-folder-multiple-outline::before {
   content: "\F0255";
 }
@@ -692,6 +712,10 @@
 
 .mdi-github::before {
   content: "\F02A4";
+}
+
+.mdi-harddisk::before {
+  content: "\F02CA";
 }
 
 .mdi-headphones::before {
@@ -768,10 +792,6 @@
 
 .mdi-information::before {
   content: "\F02FC";
-}
-
-.mdi-information-outline::before {
-  content: "\F02FD";
 }
 
 .mdi-key::before {
@@ -966,10 +986,6 @@
   content: "\F040A";
 }
 
-.mdi-play-circle-outline::before {
-  content: "\F040D";
-}
-
 .mdi-playlist-music::before {
   content: "\F0CB8";
 }
@@ -1106,10 +1122,6 @@
   content: "\F05BD";
 }
 
-.mdi-sort-numeric-ascending::before {
-  content: "\F1389";
-}
-
 .mdi-source-branch::before {
   content: "\F062C";
 }
@@ -1202,10 +1214,6 @@
   content: "\F1223";
 }
 
-.mdi-text-box-edit-outline::before {
-  content: "\F1A7D";
-}
-
 .mdi-text-recognition::before {
   content: "\F113D";
 }
@@ -1234,6 +1242,10 @@
   content: "\F051F";
 }
 
+.mdi-toggle-switch::before {
+  content: "\F0521";
+}
+
 .mdi-toolbox-outline::before {
   content: "\F09AD";
 }
@@ -1254,8 +1266,8 @@
   content: "\F053A";
 }
 
-.mdi-tune::before {
-  content: "\F062E";
+.mdi-undo::before {
+  content: "\F054C";
 }
 
 .mdi-unfold-more-horizontal::before {

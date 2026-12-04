@@ -1,7 +1,7 @@
 <template>
     <v-menu v-model="menu" :close-on-content-click="false" offset-y bottom left min-width="336" max-width="336">
         <template v-slot:activator="{ on, attrs }">
-            <v-btn icon v-bind="attrs" v-on="on" :title="$t('appearance.title')">
+            <v-btn icon class="mx-1" v-bind="attrs" v-on="on" :title="$t('appearance.title')">
                 <v-icon>mdi-palette-outline</v-icon>
             </v-btn>
         </template>
@@ -413,7 +413,7 @@ export default {
     outline-offset: 2px;
 }
 .selected-swatch {
-    box-shadow: 0 0 0 2px var(--v-background-base, #fff), 0 0 0 4px currentColor;
+    box-shadow: 0 0 0 2px var(--ds-canvas, #fff), 0 0 0 4px currentColor;
 }
 
 .custom-color-field {

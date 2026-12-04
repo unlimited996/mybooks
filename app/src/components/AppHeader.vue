@@ -60,7 +60,7 @@
                                 @click="link.action ? handleLinkAction(link.action) : undefined"
                             >
                                 <v-list-item-action class="mt-1 mb-1 mr-2" dense>
-                                    <img v-if="link.favicon" :src="link.favicon" class="friend-favicon" @error="$event.target.style.display='none'" />
+                                    <img v-if="link.favicon" :src="link.favicon" alt="" class="friend-favicon" @error="$event.target.style.display='none'" />
                                     <v-icon v-else class="pa-0 ma-0" :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon>
                                 </v-list-item-action>
                                 <v-list-item-content>
@@ -294,7 +294,7 @@
             <template v-if="err == 'ok' && user.is_login">
                 <v-menu offset-y right :close-on-content-click="false" v-if="runningTasks.length > 0">
                     <template v-slot:activator="{ on }">
-                        <v-btn v-on="on" icon class="mr-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')">
+                        <v-btn v-on="on" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')">
                             <v-img src="/icons/running.svg" style="margin:8px 8px;" width="32px" height="32px"></v-img>
                         </v-btn>
                     </template>
@@ -332,7 +332,7 @@
 
                 <v-menu offset-y right :close-on-content-click="false" v-if="messages.length > 0">
                     <template v-slot:activator="{ on }">
-                        <v-btn v-on="on" icon color="yellow" :aria-label="$t('appHeader.message_notification')">
+                        <v-btn v-on="on" icon color="yellow" class="mx-1" :aria-label="$t('appHeader.message_notification')">
                             <v-badge color="red" class="blink" :content="unreadCount > 99 ? '...' : String(unreadCount)" overlap>
                                 <v-icon>mdi-bell</v-icon>
                             </v-badge>
@@ -370,7 +370,7 @@
                     </v-card>
                 </v-menu>
 
-                <v-btn icon v-if="user.is_login" :to="'/logout'" :title="$t('appHeader.logout')">
+                <v-btn icon v-if="user.is_login" :to="'/logout'" class="mx-1" :title="$t('appHeader.logout')">
                     <v-icon>mdi-logout</v-icon>
                 </v-btn>
 
@@ -452,17 +452,20 @@
             ></v-textarea>
         </AppDialog>
 
-        <ai-chat-dialog v-if="moduleOn('ai')" v-model="ai_enabled" :title-dark="navIsDark" @thinking="ai_thinking = $event" />
+        <ai-chat-dialog v-if="moduleOn('ai') && aiLoaded" v-model="ai_enabled" :title-dark="navIsDark" @thinking="ai_thinking = $event" />
     </div>
 </template>
 
 <script>
 import AppearanceMenu from "~/components/AppearanceMenu.vue";
-import AiChatDialog from "~/components/AiChatDialog.vue";
 import { isLightBackground, resolveBrandColor, unifiedIconColor } from "~/utils/appearance";
 
 export default {
-    components: { AppearanceMenu, AiChatDialog },
+    components: {
+        AppearanceMenu,
+        // AI 弹窗会带上 markdown 解析器，首次打开时再加载
+        AiChatDialog: () => import("~/components/AiChatDialog.vue"),
+    },
     data() {
         let sidebar = false;
         let miniVariant = false;
@@ -505,6 +508,7 @@ export default {
         isFocused: false,
         isMobileFocused: false,
         ai_enabled: false,
+        aiLoaded: false,
         ai_thinking: false,
         user: { is_login: false },
         sys: {
@@ -617,6 +621,7 @@ export default {
                         { icon: "mdi-cog", href: "/admin/settings", text: "appHeader.systemSettings", color: "blue darken-1"},
                         ...(this.moduleOn("multiuser") ? [{ icon: "mdi-account", href: "/admin/users", text: "appHeader.userManagement", color: "deep-orange"}] : []),
                         { icon: "mdi-import", href: "/admin/imports", text: "appHeader.importBooks", color: "green"},
+                        { icon: "mdi-email-search-outline", href: "/admin/email-import", text: "appHeader.emailImportReview", color: "teal"},
                         { icon: "mdi-library-shelves", href: "/admin/books", text: "appHeader.bookManagement", color: "blue darken-2"},
                         ...(this.sys.allow.share_link ? [{ icon: "mdi-cloud-outline", href: "/admin/shares", text: "appHeader.shareManagement", color: "teal" }] : []),
                         ...(this.moduleOn("community") ? [{ icon: "mdi-notebook", href: "/admin/all-expected", text: "expected.allPageTitle", color: "green"}] : []),
@@ -724,8 +729,12 @@ export default {
             }
         }
 
-        this.$backend("/user/info").then((rsp) => {
-            this.err = rsp.err;
+        // 复用路由守卫的会话请求，避免首屏再打一次 /user/info
+        this.$ensureSession().then((rsp) => {
+            this.err = rsp && rsp.err;
+            if (!rsp || !rsp.sys || !rsp.user) {
+                return;
+            }
             this.sys = rsp.sys;
             // 迟到的"匿名快照"不能覆盖已建立的登录会话（登录成功后 header 的响应才回来）
             const storeUser = this.$store.state.user;
@@ -883,6 +892,7 @@ export default {
                 this.$alert('info', this.$t('appHeader.aiLoginRequired'), '/login');
                 return;
             }
+            this.aiLoaded = true;
             this.ai_enabled = !this.ai_enabled;
         },
         chunk: function (arr, len) {
@@ -925,10 +935,15 @@ export default {
                 }
 
                 this.$store.commit('search_loading', true);
-                this.$router.push("/search?name=" + searchText).catch((error) => {
-                    this.$store.commit('search_loading', false);
-                    console.error("Search navigation failed:", error);
-                });
+                // 用回调而不是 .catch：旧 WebView / 老版 vue-router 的 push 返回 undefined
+                this.$router.push(
+                    "/search?name=" + searchText,
+                    () => this.$store.commit('search_loading', false),
+                    (error) => {
+                        this.$store.commit('search_loading', false);
+                        console.error("Search navigation failed:", error);
+                    }
+                );
             } else {
                 const ref = this.$refs.mobile_search || this.$refs.search;
                 if (ref) {
@@ -1156,8 +1171,8 @@ export default {
 }
 
 .app-navigation-drawer {
-    border-right: 2px solid rgba(0, 0, 0, 0.08) !important;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08) !important;
+    border-right: 1px solid var(--ds-hairline, rgba(0, 0, 0, 0.08)) !important;
+    box-shadow: none !important;
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
     top: 56px !important;
     height: calc(100vh - 60px) !important;
@@ -1171,15 +1186,15 @@ export default {
 /* 抽屉背景由 <html data-appearance-dark> 驱动（app.html 首帧同步写入，applyAppearance 后续维护），
    不依赖组件挂载时 $vuetify.theme.dark 的取值时机，刷新后不会停在浅色 */
 html[data-appearance-dark="0"] .v-application .v-navigation-drawer.app-navigation-drawer {
-    background-color: #F7FAF7 !important;
+    background-color: var(--ds-surface, #f6f5f4) !important;
 }
 html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigation-drawer {
-    background-color: #1e1e1e !important;
+    background-color: var(--ds-surface, #202020) !important;
 }
 
 .theme--dark .app-navigation-drawer {
-    border-right-color: rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.3) !important;
+    border-right-color: var(--ds-hairline, rgba(255, 255, 255, 0.08)) !important;
+    box-shadow: none !important;
 }
 
 @media (max-width: 1024px) {
@@ -1222,17 +1237,17 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .login-button {
-    background-color: #01847f !important;
+    background-color: var(--primary-color, #1976D2) !important;
     border-radius: 0 12px 12px 0 !important;
     margin: 3px 0 !important;
     padding: 3px !important;
-    color: white !important;
+    color: var(--ds-on-primary, #ffffff) !important;
 }
 
 .login-button .v-list-item-title {
     font-size: 16px !important;
-    font-weight: bold !important;
-    color: white !important;
+    font-weight: 600 !important;
+    color: var(--ds-on-primary, #ffffff) !important;
 }
 
 .login-button .v-icon {
@@ -1241,7 +1256,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 
 .app-navigation-drawer .v-list-item--icon-only.login-button .v-icon {
     margin-left: 0 !important;
-    color: white !important;
+    color: var(--ds-on-primary, #ffffff) !important;
 }
 
 .app-navigation-drawer .v-subheader {
@@ -1259,23 +1274,23 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .app-navigation-drawer .v-list-item-action {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05));
-    border-radius: 12px;
+    background: transparent;
+    border-radius: var(--ds-radius-sm, 6px);
     padding: 8px !important;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(255, 255, 255, 0.1);
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    box-shadow: none;
+    transition: background-color 0.2s ease !important;
 }
 
 .app-navigation-drawer .v-list-item:hover .v-list-item-action {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.1));
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(255, 255, 255, 0.15);
-    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--primary-color, #1976D2) 8%, transparent);
+    box-shadow: none;
+    transform: none;
 }
 
 .app-navigation-drawer .v-list-item--active .v-list-item-action {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.15));
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15), 0 3px 6px rgba(255, 255, 255, 0.2);
-    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--primary-color, #1976D2) 14%, transparent);
+    box-shadow: none;
+    transform: none;
 }
 
 .app-navigation-drawer .v-list-item--icon-only {
@@ -1299,6 +1314,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 .app-navigation-drawer .v-list-group__header > .v-list-item {
     padding-left: 16px !important;
     padding-right: 0 !important;
+    background: transparent !important;
 }
 
 .app-navigation-drawer .v-list-group__header > .v-list-item > .v-list-item__prepend {
@@ -1350,27 +1366,32 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .app-navigation-drawer .v-list-item:not(.v-list-item--icon-only):hover {
-    background: linear-gradient(90deg, rgba(102, 126, 234, 0.08) 0%, rgba(102, 126, 234, 0.02) 100%);
+    background: color-mix(in srgb, var(--primary-color, #1976D2) 7%, transparent);
     border-radius: 0 12px 12px 0;
 }
 
-.app-navigation-drawer .v-list-item:not(.v-list-item--icon-only).v-list-item--active {
-    background: linear-gradient(90deg, rgba(102, 126, 234, 0.15) 0%, rgba(102, 126, 234, 0.05) 100%);
+.app-navigation-drawer .v-list-item:not(.v-list-item--icon-only):not(.v-list-group__header).v-list-item--active {
+    background: color-mix(in srgb, var(--primary-color, #1976D2) 13%, transparent);
     border-radius: 0 12px 12px 0;
 }
 
 .app-navigation-drawer .v-list-group__items > .v-list-item--group-child:hover {
-    background: linear-gradient(90deg, rgba(102, 126, 234, 0.08) 0%, rgba(102, 126, 234, 0.02) 100%);
+    background: color-mix(in srgb, var(--primary-color, #1976D2) 7%, transparent);
     border-radius: 0 12px 12px 0;
 }
 
 .app-navigation-drawer .v-list-group__items > .v-list-item--active {
-    background: linear-gradient(90deg, rgba(102, 126, 234, 0.15) 0%, rgba(102, 126, 234, 0.05) 100%);
+    background: color-mix(in srgb, var(--primary-color, #1976D2) 13%, transparent);
     border-radius: 0 12px 12px 0;
 }
 
 .app-navigation-drawer .v-list-item::before {
     border-radius: inherit;
+    opacity: 0 !important;
+}
+
+.app-navigation-drawer .v-list-item:focus-visible::before {
+    opacity: 0.12 !important;
 }
 
 .theme--light .app-navigation-drawer .v-list-group__items > .v-list-item--group-child.v-list-item--active {

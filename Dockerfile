@@ -84,7 +84,8 @@ COPY webserver/ /var/www/mybooks/webserver/
 COPY third-party/foliate-js/ /var/www/mybooks/third-party/foliate-js/
 COPY third-party/edge-tts/ /var/www/mybooks/third-party/edge-tts/
 # edge-tts 已作为 git submodule 放入 third-party/edge-tts，避免 docker build 时依赖网络拉取
-RUN pip install --no-cache-dir --no-compile -e /var/www/mybooks/third-party/edge-tts --break-system-packages
+RUN pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/; \
+    pip install --no-cache-dir --no-compile -e /var/www/mybooks/third-party/edge-tts --break-system-packages
 RUN cd /var/www/mybooks/webserver/services/cfi_gen && npm ci --omit=dev
 COPY conf/nginx/ssl.* /data/books/ssl/
 COPY conf/nginx/mybooks.conf /etc/nginx/conf.d/
@@ -102,15 +103,9 @@ COPY thanks_to.txt /var/www/mybooks/app/dist/static/
 
 
 # 相对于base镜像，如果有临时增加的一两个库，可以使用这个方法更新
-COPY requirements_release.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --no-compile -r /tmp/requirements.txt --break-system-packages && \
-    rm -rf /root/.cache /root/.config/pip /tmp/requirements.txt /tmp/pip-* /var/tmp/*
-
-# MyBooks 自带的 calibre 插件（DjVu/CBZ/UVZ 元数据）
-COPY calibre/plugins/ /tmp/calibre-plugins/
-RUN python3 /tmp/calibre-plugins/build.py --out /usr/lib/calibre/mybooks-plugins && \
-    rm -rf /tmp/calibre-plugins
-
+# COPY requirements_release.txt /tmp/requirements.txt
+# RUN pip install --no-cache-dir --no-compile -r /tmp/requirements.txt --break-system-packages && \
+#     rm -rf /root/.cache /root/.config/pip /tmp/requirements.txt /tmp/pip-* /var/tmp/*
 
 # logrotate 会忽略 group/other 可写的配置文件，构建机 umask 为 002 时 COPY 进来是 0664
 RUN chmod 644 /etc/logrotate.d/mybooks-nginx && \

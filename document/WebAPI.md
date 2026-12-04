@@ -163,6 +163,31 @@
 }
 ```
 
+### 1.4.1 刷新登录会话（MyBooks v4.8.0 起）
+
+- **路径**：`/api/user/refresh`
+- **方法**：POST
+- **认证**：不需要会话 cookie；读取登录时下发的长效 refresh cookie（`rt`，HttpOnly，默认 30 天）
+- **说明**：会话 cookie（`user_id`/`lt`）过期后，用 `rt` 静默换一份新会话并轮换 `rt`。
+  `rt` 缺失、过期或用户密码已变更时返回 `user.need_login`，客户端应回登录页。
+  登录（`sign_in`）与登出（`sign_out`）都会同步设置/清除该 cookie。
+- **响应示例**：
+
+```json
+{
+  "err": "ok",
+  "msg": "ok",
+  "user": {
+    "id": 1,
+    "username": "alice",
+    "nickname": "Alice",
+    "is_login": true,
+    "is_guest": false,
+    "is_admin": false
+  }
+}
+```
+
 ### 1.5 获取当前用户信息，包含系统信息
 
 - **路径**：`/api/user/info`
@@ -1379,14 +1404,16 @@ user.appearance为外观设置（顶栏品牌色、侧栏图标配色、深浅�
 - **认证**：需要登录；管理员或书籍所有者
 - **参数**：
   - `id` (path, 必填): 图书ID
-- **说明**：目标格式自动决定：首个格式为 epub 时转 azw3，否则转 epub；有 docx 时以 docx 为源。已同时有 EPUB 与 AZW3 时不转换。后台异步执行。
-- **响应**：`err`: `ok` / `params.book.invalid`（书籍不存在或无需转换）/ `user.no_permission` / `params.book.converting`（正在转换中）
+  - `source` (string, 必填): 源格式，取值 `txt` / `epub` / `azw3` / `mobi` / `docx` / `fb2` / `pdf`
+  - `target` (string, 必填): 目标格式，必须是 `source` 允许的输出格式
+- **说明**：可转换关系：`txt → epub/azw3/pdf`，`epub → azw3/pdf`，`azw3`、`mobi → epub/pdf`，`docx`、`fb2 → azw3/epub/pdf`，`pdf → epub`。源文件不存在、目标格式已存在或格式组合不支持时返回错误。后台异步执行。
+- **响应**：`err`: `ok` / `params.invalid`（缺少参数、源格式不支持转换或格式组合不支持）/ `params.book.invalid`（书籍不存在、源格式不存在或目标格式已存在）/ `user.no_permission` / `params.book.converting`（正在转换中）
 - **响应示例**：
 
 ```json
 {
   "err": "ok",
-  "content": "转换成功，请稍后刷新页面查看"
+  "content": "开始转换，请稍后刷新页面查看"
 }
 ```
 
@@ -4669,13 +4696,6 @@ EPUB 转有声书（WAV），支持 MiMo TTS / OpenAI TTS 兼容接口。公共 
   - `convert_title` (bool, 默认 true)、`use_a5` (bool, 默认 false)、`backup` (bool, 默认 false)
   - `err` 可能为 `params.direction.invalid` / `params.mode.invalid` / `task.running`
 - `GET /api/toolbox/chinese_converter/progress`：进度
-
-### 16.10 PDF 瘦身（minify_pdf）
-
-- `POST /api/toolbox/minify_pdf/upload`：表单文件 `file`，返回 `data`: `filename`（服务器暂存名）、`page_count`、`file_size`、`page_width`、`page_height`
-- `POST /api/toolbox/minify_pdf/process`：JSON `filename` (必填)、`params` (object)：`max_width`（默认 800）、`bw`、`gray`、`auto`（bool）、`skip_pages`、`drop_pages`（逗号分隔页码，支持负数）、`qualify`（JPEG 质量 1~100，默认 75）、`max_brightness`（0~255）；`err` 可能为 `file.not_found` / `task.running`
-- `GET /api/toolbox/minify_pdf/progress?filename=<name>`：`data`: `status`（`running`/`completed`）、`progress`、`download_url`（完成时）；`err` 可能为 `task.failed` / `task.interrupted`
-- `GET /api/toolbox/minify_pdf/download?filename=<name>`：下载处理后的 PDF（二进制）
 
 ### 16.11 格式精简（formats_pruning）
 
