@@ -485,8 +485,8 @@
 
             <template v-slot:item.actions="{ item }">
                 <v-btn
-                    color="warning"
-                    class="black--text"
+                    color="#9f353a"
+                    class="white--text"
                     :small="!$vuetify.breakpoint.xs"
                     @click="showDeleteBookDialog(item)"
                 >

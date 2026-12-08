@@ -1,11 +1,12 @@
-.PHONY: all build push test plugin codeql
+.PHONY: all build build-local push test plugin codeql build-base
 
 VER := $(shell git branch --show-current)
+VER_TAG := $(subst /,-,$(VER))
 IMAGE := poxenstudio/mybooks:$(VER)
 REPO1 := poxenstudio/mybooks:latest
 TAG1 := poxenstudio/mybooks:server-side-render
 TAG2 := poxenstudio/mybooks:server-side-render-$(VER)
-BASE_IMAGE := poxenstudio/mybooks_base:$(VER)
+BASE_IMAGE := poxenstudio/mybooks_base:$(VER_TAG)
 BASE_REPO1 := poxenstudio/mybooks_base:latest
 BUILDER := shukubuilder
 ARCH := $(shell uname -m)
@@ -21,6 +22,13 @@ all: build up
 
 build:
 	docker build --pull --platform=$(PLATFORM) --no-cache=false --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		-f Dockerfile -t $(IMAGE) -t $(REPO1) --target production --load .
+
+# 本地构建：不拉取远端 base，直接使用本地的 poxenstudio/mybooks_base:latest
+build-local:
+	docker build --platform=$(PLATFORM) \
+		--build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		--build-arg BASE_IMAGE=$(BASE_REPO1) \
 		-f Dockerfile -t $(IMAGE) -t $(REPO1) --target production .
 
 push:
@@ -33,6 +41,13 @@ setup-multiarch:
 	docker buildx create --use --name $(BUILDER) || docker buildx use $(BUILDER)
 	docker buildx inspect $(BUILDER) --bootstrap
 
+
+# 使用当前系统架构构建基础镜像
+build-base:
+	docker buildx build --pull --platform=$(PLATFORM) \
+		--build-arg BUILD_COUNTRY=CN \
+		-f Dockerfile.base -t $(BASE_IMAGE) -t $(BASE_REPO1) \
+		--load .
 
 # 构建并推送基础镜像多架构版本（ubuntu + 系统包 + python依赖 + calibre补丁）
 # 仅在 requirements.txt / calibre补丁 / 系统包变更时需重新构建

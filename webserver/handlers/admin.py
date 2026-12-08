@@ -449,7 +449,7 @@ class AdminTestMail(BaseHandler):
 
         mail_from = mail_username
         mail_to = mail_username
-        mail_subject = _("Calibre功能验证邮件")
+        mail_subject = _("MyBooks书库功能验证邮件")
         mail_body = _("这是一封测试邮件，验证邮件参数是否配置正确。")
 
         try:
@@ -466,7 +466,10 @@ class AdminTestMail(BaseHandler):
             )
             return {"err": "ok", "msg": _("发送成功")}
         except Exception as e:
-            logging.error(traceback.format_exc())
+            logging.exception(
+                "[MAIL_TEST] smtp send failed: server=%s port=%s encryption=%s user=%s",
+                mail_server, mail_port, mail_enc, mail_username,
+            )
             return {"err": "email.server_error", "msg": str(e)}
 
 

@@ -4,6 +4,8 @@
 import datetime
 import hashlib
 import logging
+
+import bcrypt
 import re
 import time
 import json
@@ -216,6 +218,15 @@ class Reader(Base, SQLAlchemyMixin):
         return p
 
     def get_secure_password(self, raw_password):
+        if self.salt == "__bcrypt__":
+            try:
+                if bcrypt.checkpw(
+                    raw_password.encode("UTF-8"), self.password.encode("UTF-8")
+                ):
+                    return self.password
+            except ValueError:
+                logging.warning("invalid bcrypt hash for user[%s]", self.id)
+            return ""
         p1 = hashlib.sha256(raw_password.encode("UTF-8")).hexdigest()
         p2 = hashlib.sha256((self.salt + p1).encode("UTF-8")).hexdigest()
         return p2
@@ -236,7 +247,11 @@ class Reader(Base, SQLAlchemyMixin):
             )
 
     def get_active_code(self):
-        return self.get_secure_password(self.create_time.strftime("%Y-%m-%d %H:%M:%S"))
+        p1 = hashlib.sha256(
+            self.create_time.strftime("%Y-%m-%d %H:%M:%S").encode("UTF-8")
+        ).hexdigest()
+        salt = self.salt if self.salt != "__bcrypt__" else ""
+        return hashlib.sha256((salt + p1).encode("UTF-8")).hexdigest()
 
     def get_social_username(self, si):
         for k in ["username", "login"]:
@@ -1435,6 +1450,11 @@ class EmailImportItem(Base, SQLAlchemyMixin):
     # 管理员可以拒绝的状态（importing 不允许，避免删掉正在导入的源文件）
     REJECTABLE_STATUSES = (
         STATUS_PENDING, STATUS_APPROVED, STATUS_INVALID, STATUS_ERROR,
+    )
+    # 可以删除记录的终态；进行中/待处理的行仍依赖队列与隔离文件，不对其开放删除
+    DELETABLE_STATUSES = (
+        STATUS_IMPORTED, STATUS_EXIST, STATUS_INVALID, STATUS_REJECTED,
+        STATUS_EXPIRED, STATUS_ERROR,
     )
 
     __table_args__ = (

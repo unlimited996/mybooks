@@ -1211,6 +1211,145 @@ class TestTocFallbacks(unittest.TestCase):
         self.assertIn("一", labels)
         self.assertIn("二", labels)
 
+    def test_nav_pairs_landmarks_before_toc(self):
+        # landmarks 的 `<a epub:type="toc">` 不得劫持 toc 块选择
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="toc" href="nav.xhtml#toc">目录</a></li>'
+            '<li><a epub:type="bodymatter" href="ch1.xhtml">正文</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml"), ("第二章", "ch2.xhtml")])
+
+    def test_nav_pairs_toc_before_landmarks(self):
+        # toc 在 landmarks 之前同样只取 toc 块
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="bodymatter" href="ch1.xhtml">正文</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_ignores_prefixed_type_attr(self):
+        # data-type / xlink:type 等带前缀属性不是 epub:type，不得当作 toc
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav data-type="toc"><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_bare_type_attribute(self):
+        # 兼容非规范工具写的裸 type="toc"（landmarks 里仍有 toc 链接）
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="toc" href="nav.xhtml#toc">目录</a></li>'
+            '</ol></nav>'
+            '<nav type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_ignores_type_text_in_other_attr(self):
+        # 其它属性值里出现 type="toc" 文本，不是类型声明
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav aria-label=\'type="toc"\'><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_rejects_hyphenated_type_value(self):
+        # 值必须按空白分词后整词等于 toc；toc-brief 不算
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc-brief"><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_accepts_multi_token_type_value(self):
+        # epub:type 是空格分隔 token 列表，含 toc 即命中
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="overview toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_first_toc_wins(self):
+        # 多个 toc nav 时按文档顺序取首个
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_without_nav_wrapper(self):
+        # 整篇没有 <nav>：退回全篇 <a href>（部分工具写成裸 <ol>）
+        nav = ('<html><body><ol>'
+               '<li><a href="ch1.xhtml">一</a></li>'
+               '<li><a href="ch2.xhtml">二</a></li>'
+               '</ol></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("一", "ch1.xhtml"), ("二", "ch2.xhtml")])
+
+    def test_nav_landmarks_before_toc_end_to_end(self):
+        data = _make_epub3("卷A", 2)
+        entries = _zip_entries(data)
+        entries["OEBPS/nav.xhtml"] = (
+            '<html xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="toc" href="nav.xhtml#toc">目录</a></li>'
+            '<li><a epub:type="bodymatter" href="ch1.xhtml">正文</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第1章</a></li>'
+            '<li><a href="ch2.xhtml">第2章</a></li>'
+            '</ol></nav></body></html>'
+        ).encode("utf-8")
+        out = _merge_two_epubs(_make_epub(entries), _make_epub3("卷B", 1))
+        labels = re.findall(r"<text>(.*?)</text>",
+                            _zip_entries(out)["toc.ncx"].decode("utf-8"))
+        self.assertIn("第1章", labels)
+        self.assertIn("第2章", labels)
+        self.assertNotIn("正文", labels)
+        self.assertNotIn("目录", labels)
+        self.assertEqual(lib.validate_output(out), [])
+
     def test_spine_fallback_when_no_toc(self):
         b1 = _make_min_epub(title="卷一", n_docs=2, with_ncx=False)
         b2 = _make_min_epub(title="卷二", n_docs=1, with_ncx=False)
@@ -2628,6 +2767,411 @@ class TestExpandPreviewBooks(unittest.TestCase):
         self.assertEqual(count, 2)
         self.assertEqual(items[0]["title"], "ABC合集")
         self.assertEqual(items[0]["comments"], "已改过的简介")
+
+
+class TestNormalizeMergeItems(unittest.TestCase):
+    """有序条目 `[{book_id, part}]` 归一化。"""
+
+    def test_valid(self):
+        items = lib.normalize_merge_items([
+            {"book_id": "1", "part": "b0/"},
+            {"book_id": 2},
+            {"book_id": 3, "part": ""},
+        ])
+        self.assertEqual(items, [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 2, "part": None},
+            {"book_id": 3, "part": None},
+        ])
+
+    def test_same_book_multiple_parts_ok(self):
+        items = lib.normalize_merge_items([
+            {"book_id": 1, "part": "b1/"},
+            {"book_id": 1, "part": "b0/"},
+        ])
+        self.assertEqual([it["part"] for it in items], ["b1/", "b0/"])
+
+    def test_nested_prefix_ok(self):
+        items = lib.normalize_merge_items([
+            {"book_id": 1, "part": "b0/b1/"},
+            {"book_id": 2},
+        ])
+        self.assertEqual(items[0]["part"], "b0/b1/")
+
+    def test_part_case_normalized(self):
+        # 旧产物的前缀可能是大写，归一化后统一小写（匹配全链路大小写不敏感）
+        items = lib.normalize_merge_items([
+            {"book_id": 1, "part": "B0/B1/"},
+            {"book_id": 2},
+        ])
+        self.assertEqual(items[0]["part"], "b0/b1/")
+
+    def test_preview_cap(self):
+        items = [{"book_id": i} for i in range(lib.MERGE_MAX_BOOKS + 1)]
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items(items)
+        self.assertEqual(
+            len(lib.normalize_merge_items(
+                items, max_books=lib.MERGE_PREVIEW_MAX_ITEMS)),
+            lib.MERGE_MAX_BOOKS + 1)
+
+    def test_invalid_part(self):
+        for part in ("../b0/", "/b0/", "b0\\", "b0", "x0/", "b0//",
+                     "b0/../b1/", 123):
+            with self.assertRaises(ValueError, msg=part):
+                lib.normalize_merge_items([
+                    {"book_id": 1, "part": part},
+                    {"book_id": 2},
+                ])
+
+    def test_duplicate_part(self):
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([
+                {"book_id": 1, "part": "b0/"},
+                {"book_id": 1, "part": "b0/"},
+            ])
+
+    def test_mixed_whole_and_part(self):
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([
+                {"book_id": 1, "part": "b0/"},
+                {"book_id": 1, "part": None},
+            ])
+
+    def test_length_and_type(self):
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([{"book_id": 1}])
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items("not-a-list")
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([{"book_id": "x"}, {"book_id": 2}])
+
+
+class TestPartSelection(unittest.TestCase):
+    """按显式 part 顺序/子集合并。"""
+
+    def setUp(self):
+        self.books = {}
+        for title in ("A", "B", "C", "D"):
+            self.books[title] = _make_min_epub(
+                title=title, n_docs=2, mark=title)
+        self.coll = lib.merge_epubs(
+            [{"data": self.books[t], "title": t} for t in ("A", "B", "C")],
+            {"title": "ABC合集", "authors": []})
+
+    def _part(self, part):
+        return {"data": self.coll, "title": "ABC合集", "part": part}
+
+    def test_part_select_reorder(self):
+        out = lib.merge_epubs(
+            [self._part("b2/"), self._part("b0/"), self._part("b1/")],
+            {"title": "合集", "authors": []})
+        info = lib.analyze_epub(out)
+        self.assertEqual([b["title"] for b in info["merged"]["books"]],
+                         ["C", "A", "B"])
+        entries = _zip_entries(out)
+        for idx, title in enumerate(("C", "A", "B")):
+            self.assertIn("mark-%s" % title,
+                          entries["b%d/OEBPS/style.css" % idx].decode("utf-8"))
+            self.assertIn("<h1>%s</h1>" % title,
+                          entries["b%d_divider.xhtml" % idx].decode("utf-8"))
+            self.assertIn("<p>第1章正文%s</p>" % title,
+                          entries["b%d/OEBPS/ch1.xhtml" % idx].decode("utf-8"))
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_select_interleave(self):
+        out = lib.merge_epubs(
+            [self._part("b1/"), {"data": self.books["D"], "title": "D"},
+             self._part("b2/")],
+            {"title": "合集", "authors": []})
+        self.assertEqual(
+            [b["title"] for b in lib.analyze_epub(out)["merged"]["books"]],
+            ["B", "D", "C"])
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_select_subset(self):
+        out = lib.merge_epubs(
+            [self._part("b0/"), self._part("b2/")],
+            {"title": "合集", "authors": []})
+        info = lib.analyze_epub(out)
+        self.assertEqual([b["title"] for b in info["merged"]["books"]],
+                         ["A", "C"])
+        self.assertEqual([b["prefix"] for b in info["merged"]["books"]],
+                         ["b0/", "b1/"])
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_prefix_not_found_raises(self):
+        with self.assertRaises(ValueError):
+            lib.merge_epubs(
+                [self._part("b9/"), {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+
+    def test_part_on_normal_book_raises(self):
+        with self.assertRaises(ValueError):
+            lib.merge_epubs(
+                [{"data": self.books["D"], "title": "D", "part": "b0/"},
+                 {"data": self.books["A"], "title": "A"}],
+                {"title": "合集", "authors": []})
+
+    def test_whole_and_part_same_source_rejected(self):
+        # lib 直接调用也不得把同一源既整本又按子书重复出卷
+        with self.assertRaises(ValueError):
+            lib.merge_epubs(
+                [{"data": self.coll, "title": "ABC合集"},
+                 self._part("b0/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+
+    def test_nested_part_prefix(self):
+        ab = lib.merge_epubs(
+            [{"data": self.books["A"], "title": "A"},
+             {"data": self.books["B"], "title": "B"}],
+            {"title": "AB合集", "authors": []})
+        nested = lib.merge_epubs(
+            [{"data": ab, "title": "AB合集"},
+             {"data": self.books["C"], "title": "C"}],
+            {"title": "嵌套合集", "authors": []},
+            {"expand_merged": False})
+        info = lib.analyze_epub(nested)["merged"]
+        self.assertEqual([b["prefix"] for b in info["books"]],
+                         ["b0/b0/", "b0/b1/", "b1/"])
+        out = lib.merge_epubs(
+            [{"data": nested, "title": "嵌套合集", "part": "b0/b1/"},
+             {"data": nested, "title": "嵌套合集", "part": "b0/b0/"}],
+            {"title": "合集", "authors": []})
+        self.assertEqual(
+            [b["title"] for b in lib.analyze_epub(out)["merged"]["books"]],
+            ["B", "A"])
+        entries = _zip_entries(out)
+        self.assertIn("mark-B", entries["b0/OEBPS/style.css"].decode("utf-8"))
+        self.assertIn("mark-A", entries["b1/OEBPS/style.css"].decode("utf-8"))
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_source_size_counted_once(self):
+        unique = len(self.coll) + len(self.books["D"])
+        doubled = len(self.coll) * 2 + len(self.books["D"])
+        old = lib.MERGE_MAX_INPUT_TOTAL
+        try:
+            lib.MERGE_MAX_INPUT_TOTAL = (unique + doubled) // 2
+            out = lib.merge_epubs(
+                [self._part("b0/"), self._part("b1/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+            self.assertEqual(
+                [b["title"] for b in lib.analyze_epub(out)["merged"]["books"]],
+                ["A", "B", "D"])
+            lib.MERGE_MAX_INPUT_TOTAL = unique - 1
+            with self.assertRaises(ValueError):
+                lib.merge_epubs(
+                    [self._part("b0/"), self._part("b1/"),
+                     {"data": self.books["D"], "title": "D"}],
+                    {"title": "合集", "authors": []})
+        finally:
+            lib.MERGE_MAX_INPUT_TOTAL = old
+
+    def test_part_adjacent_jobs_coalesced(self):
+        real = lib._ZipSource
+        opens = []
+
+        class CountingSource(real):
+            def __init__(self, source, *args, **kwargs):
+                opens.append(source)
+                super().__init__(source, *args, **kwargs)
+
+        lib._ZipSource = CountingSource
+        try:
+            lib.merge_epubs(
+                [self._part("b0/"), self._part("b1/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+        finally:
+            lib._ZipSource = real
+        # 识别一次（单次调用内缓存）+ 相邻 part 合并后只打开一次
+        self.assertEqual(sum(1 for s in opens if s is self.coll), 2)
+
+    def test_part_progress_and_cancel(self):
+        import threading
+        seen = []
+        lib.merge_epubs(
+            [self._part("b2/"), self._part("b0/"),
+             {"data": self.books["D"], "title": "D"}],
+            {"title": "合集", "authors": []},
+            {"progress_cb": lambda idx, total: seen.append((idx, total))})
+        self.assertEqual(seen, [(1, 3), (2, 3), (3, 3)])
+
+        cancel = threading.Event()
+
+        def _progress(idx, _total):
+            if idx == 2:
+                cancel.set()
+
+        with self.assertRaises(lib.MergeCancelled):
+            lib.merge_epubs(
+                [self._part("b2/"), self._part("b0/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []},
+                {"progress_cb": _progress, "cancel_event": cancel})
+
+    def test_part_output_marker(self):
+        out = lib.merge_epubs(
+            [self._part("b2/"), self._part("b0/"), self._part("b1/")],
+            {"title": "合集", "authors": []})
+        marker = lib.parse_merge_marker(
+            _zip_entries(out)["content.opf"].decode("utf-8"))
+        self.assertEqual([b["title"] for b in marker["books"]],
+                         ["C", "A", "B"])
+        self.assertEqual([b["prefix"] for b in marker["books"]],
+                         ["b0/", "b1/", "b2/"])
+
+
+class TestBuildItemsPreview(unittest.TestCase):
+    """preview_items 的纯函数部分：按平铺顺序生成默认值/部分保留。"""
+
+    def _books(self):
+        comments = lib.compose_description([
+            {"title": "A", "comments": "简介A"},
+            {"title": "B", "comments": "简介B"},
+            {"title": "C", "comments": "简介C"},
+        ])
+        return [
+            {
+                "book_id": 1, "title": "ABC合集", "comments": comments,
+                "spine_count": 9, "warnings": [],
+                "spine_files": [
+                    "b0_divider.xhtml", "b0/OEBPS/ch1.xhtml",
+                    "b0/OEBPS/ch2.xhtml", "b1_divider.xhtml",
+                    "b1/OEBPS/ch1.xhtml", "b1/OEBPS/ch2.xhtml",
+                    "b2_divider.xhtml", "b2/OEBPS/ch1.xhtml",
+                    "b2/OEBPS/ch2.xhtml",
+                ],
+                "merged": {"books": [
+                    {"title": "A", "prefix": "b0/"},
+                    {"title": "B", "prefix": "b1/"},
+                    {"title": "C", "prefix": "b2/"},
+                ]},
+            },
+            {"book_id": 2, "title": "D", "comments": "简介D",
+             "spine_count": 2, "warnings": []},
+        ]
+
+    def test_defaults_order(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b2/"},
+            {"book_id": 2, "part": None},
+            {"book_id": 1, "part": "b0/"},
+        ])
+        self.assertEqual(built["titles"], ["C", "D", "A"])
+        self.assertEqual(
+            [d["title"] for d in built["description_items"]],
+            ["C", "D", "A"])
+        self.assertEqual(built["expanded_count"], 3)
+        self.assertIn("简介C", built["items"][0]["comments"])
+        self.assertIn("简介A", built["items"][2]["comments"])
+        self.assertEqual(built["items"][0]["spine_count"], 3)
+        rebuilt = lib.compose_description(built["description_items"])
+        self.assertIn("<p>【C】</p>", rebuilt)
+        self.assertIn("简介C", rebuilt)
+
+    def test_partial_sources(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 1, "part": "b2/"},
+        ])
+        self.assertEqual(len(built["partial_sources"]), 1)
+        self.assertEqual(built["partial_sources"][0]["selected"], 2)
+        self.assertEqual(built["partial_sources"][0]["total"], 3)
+        self.assertTrue(built["merged_sources"][0]["partial"])
+        self.assertEqual(built["expanded_count"], 2)
+
+    def test_whole_collection_counts_all(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": None},
+            {"book_id": 2, "part": None},
+        ])
+        self.assertEqual(built["expanded_count"], 4)
+        self.assertEqual(built["partial_sources"], [])
+        # 整本合集在 items 视图里是 1 条（标题取合集自身），
+        # 自动展开后前端会用 part 条目重算默认值
+        self.assertEqual(built["titles"], ["ABC合集", "D"])
+
+    def test_stale_part_error(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b9/"},
+            {"book_id": 2, "part": None},
+        ])
+        self.assertTrue(built["items"][0]["error"])
+        self.assertEqual(built["expanded_count"], 1)
+        self.assertEqual(built["titles"], ["D"])
+
+    def test_stale_part_not_counted_partial(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 1, "part": "b1/"},
+            {"book_id": 1, "part": "b9/"},
+            {"book_id": 2, "part": None},
+        ])
+        self.assertEqual(len(built["partial_sources"]), 1)
+        self.assertEqual(built["partial_sources"][0]["selected"], 2)
+        self.assertEqual(built["partial_sources"][0]["total"], 3)
+
+    def test_failed_source_omitted(self):
+        # 源书解析失败（不在 books 里）：不产出子项，books 侧负责报错
+        built = lib.build_items_preview(
+            [self._books()[1]],
+            [{"book_id": 1, "part": "b0/"}, {"book_id": 2, "part": None}])
+        self.assertEqual(len(built["items"]), 1)
+        self.assertEqual(built["titles"], ["D"])
+
+    def test_unsplittable_comments_part_empty(self):
+        books = self._books()
+        books[0]["comments"] = "已改过的简介（无法按【书名】拆分）"
+        built = lib.build_items_preview(books, [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 2, "part": None},
+        ])
+        self.assertEqual(built["items"][0]["comments"], "")
+        rebuilt = lib.compose_description(built["description_items"])
+        self.assertIn("<p>【A】</p>暂无简介", rebuilt)
+
+
+class TestPartialMergedGuard(unittest.TestCase):
+    """delete_source 守卫：部分保留的合集。"""
+
+    MERGED = {1: {"books": [
+        {"title": "A", "prefix": "b0/"},
+        {"title": "B", "prefix": "b1/"},
+    ]}}
+
+    def test_partial(self):
+        self.assertEqual(lib.partial_merged_book_ids(
+            self.MERGED, [{"book_id": 1, "part": "b0/"}]), [1])
+
+    def test_all_parts_in_any_order(self):
+        self.assertEqual(lib.partial_merged_book_ids(self.MERGED, [
+            {"book_id": 1, "part": "b1/"},
+            {"book_id": 1, "part": "b0/"},
+        ]), [])
+
+    def test_whole_item(self):
+        self.assertEqual(lib.partial_merged_book_ids(
+            self.MERGED, [{"book_id": 1, "part": None}]), [])
+
+    def test_unselected_source_ignored(self):
+        self.assertEqual(lib.partial_merged_book_ids(
+            self.MERGED, [{"book_id": 2, "part": None}]), [])
+
+    def test_stale_prefix_not_counted(self):
+        self.assertEqual(lib.partial_merged_book_ids(self.MERGED, [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 1, "part": "b9/"},
+        ]), [1])
+
+    def test_stale_before_valid_not_duplicated(self):
+        # 失效前缀在前时，同一本书不能重复出现在返回列表里
+        self.assertEqual(lib.partial_merged_book_ids(self.MERGED, [
+            {"book_id": 1, "part": "b9/"},
+            {"book_id": 1, "part": "b0/"},
+        ]), [1])
 
 
 if __name__ == "__main__":

@@ -208,6 +208,11 @@ class ImapClient:
         if contains_control_chars(password):
             raise ValueError("IMAP 密码包含控制字符")
         self.conn.login(username, password)
+        # 126/163 等 Coremail 服务器登录后未收到 ID 会拒绝 SELECT INBOX。
+        try:
+            self.conn.xatom("ID", '("name" "MyBooks" "version" "1.0")')
+        except Exception:
+            pass
 
     def peer_address(self):
         """实际连上的对端地址；用于测试接口防 DNS rebinding。"""
@@ -235,9 +240,15 @@ class ImapClient:
             pass
 
     def select(self, folder):
-        typ, _data = self.conn.select(_imap_astring(folder), readonly=False)
+        typ, data = self.conn.select(_imap_astring(folder), readonly=False)
         if typ != "OK":
-            raise RuntimeError("select %s failed: %s" % (folder, typ))
+            detail = ""
+            if data and data[0]:
+                part = data[0]
+                if isinstance(part, bytes):
+                    part = part.decode("utf-8", "ignore")
+                detail = ": %s" % str(part).strip()
+            raise RuntimeError("select %s failed: %s%s" % (folder, typ, detail))
         return self._uidvalidity()
 
     def _uidvalidity(self):
@@ -1386,8 +1397,8 @@ class EmailImportService(AsyncService):
         )
         if not rows:
             return
-        if self._scan_is_busy():
-            return
+        # IMPORTED 在 calibre 入库时已提交，不必等 auto_fill 结束才回写。
+        busy = self._scan_is_busy()
 
         now = datetime.datetime.now()
         delete_paths = []
@@ -1416,6 +1427,8 @@ class EmailImportService(AsyncService):
                 .all()
             )
             if not scan_rows:
+                if busy:
+                    continue
                 self._revert_not_started(items, now)
                 continue
             by_path = {}
@@ -1428,6 +1441,8 @@ class EmailImportService(AsyncService):
                     existing = self._find_existing_scan_result(item.quarantine_path)
                     if existing is not None and self._apply_scan_result(item, existing, now, delete_paths):
                         continue
+                    if busy:
+                        continue
                     started = item.updated_at or item.created_at or now
                     if (now - started).total_seconds() <= IMPORT_START_GRACE_SECONDS:
                         # 同批 ScanFile 可能还没落库/被别的 import_id 抢到，先等宽限期。
@@ -1437,6 +1452,8 @@ class EmailImportService(AsyncService):
                     item.updated_at = now
                     continue
                 if self._apply_scan_result(item, scan_row, now, delete_paths):
+                    continue
+                if busy:
                     continue
                 started = item.updated_at or item.created_at or now
                 if (now - started).total_seconds() > IMPORT_RESULT_GRACE_SECONDS:

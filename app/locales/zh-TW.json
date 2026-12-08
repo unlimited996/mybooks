@@ -876,7 +876,7 @@
     "dragToReorder": "拖曳排序"
   },
   "emailImport": {
-    "title": "待審核入庫",
+    "title": "郵箱收書審核",
     "approvePrivate": "批准後新書設為私藏",
     "refresh": "重新整理",
     "checkNow": "立即檢查",
@@ -909,6 +909,9 @@
     "reject": "拒絕",
     "approveSelected": "批次入庫",
     "rejectSelected": "批次拒絕",
+    "deleteSelected": "刪除記錄",
+    "delete": "刪除記錄",
+    "confirmDelete": "確定刪除這些記錄？已入庫的書籍不會被刪除。",
     "confirmReject": "確定拒絕並刪除這些附件？",
     "loadFailed": "載入失敗",
     "actionFailed": "操作失敗，請重新整理後確認結果",
@@ -1580,7 +1583,7 @@
     "shareManagement": "分享管理",
     "bookManagement": "圖書管理",
     "importBooks": "匯入圖書",
-    "emailImportReview": "待審核入庫",
+    "emailImportReview": "郵箱收書審核",
     "folders": "目錄",
     "categoryBrowse": "分類",
     "readingInfo": "我的閱讀",
@@ -2267,7 +2270,19 @@
     "descTruncated": "簡介過長，預覽僅顯示前 20 萬字符，伺服器將截斷至 5 萬字符",
     "mergedExpandNotice": "偵測到 {sources} 本合集，將自動展開為 {total} 本合併",
     "mergedExpandOverflow": "展開後共 {total} 本，超過單次合併上限 {max} 本，請減少選擇",
-    "mergedExpandMetaNote": "作者 / ISBN / 標籤 / 封面仍按所選源書並集處理"
+    "mergedExpandMetaNote": "作者 / ISBN / 標籤 / 封面仍按所選源書並集處理",
+    "expanding": "展開中…",
+    "fromCollection": "來自合集《{title}》",
+    "partIndex": "第 {index} 部分 / 共 {total} 部分",
+    "partialDeleteBlocked": "已只保留部分子書，不能刪除源合集",
+    "partStale": "合集結構已變化，請重新預覽",
+    "expandedSummary": "已自動展開 {sources} 本合集，共 {total} 個部分",
+    "collapseGroup": "收起",
+    "expandGroup": "展開",
+    "groupSummary": "《{title}》· 共 {count} 部分（已收起）",
+    "groupPartial": "已選 {selected}/{total} 部分",
+    "collapseNeedsContiguous": "請先把同一合集的子書排在一起",
+    "removeGroup": "移除整組"
   },
   "textProcessor": {
     "title": "文字處理工具",

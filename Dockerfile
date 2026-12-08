@@ -1,3 +1,4 @@
+ARG BASE_IMAGE=docker.1ms.run/poxenstudio/mybooks_base:latest
 
 # ----------------------------------------
 # 第一阶段，拉取 node 基础镜像并安装依赖，执行构建
@@ -25,7 +26,7 @@ RUN mkdir -p /app-static/ && \
 
 # ----------------------------------------
 # 测试阶段 (--break-system-packages)
-FROM docker.1ms.run/poxenstudio/mybooks_base:latest AS test
+FROM ${BASE_IMAGE} AS test
 RUN pip install flake8 pytest --break-system-packages
 COPY requirements_release.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --no-compile -r /tmp/requirements.txt --break-system-packages && \
@@ -44,7 +45,7 @@ CMD ["pytest", "/var/www/mybooks/tests"]
 
 # ----------------------------------------
 # 生产环境
-FROM docker.1ms.run/poxenstudio/mybooks_base:latest AS production
+FROM ${BASE_IMAGE} AS production
 ARG BUILD_COUNTRY="CN"
 ARG GIT_VERSION=""
 
