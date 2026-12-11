@@ -33,6 +33,7 @@ var/
 #  before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
+!desktop/installer/backend.spec
 
 # Installer logs
 pip-log.txt
@@ -57,6 +58,8 @@ coverage.xml
 *.log
 webserver/settings_manual.py
 webserver/settings_auto.py
+webserver/auto.py
+**/cookie_secret.key
 
 # Flask stuff:
 instance/

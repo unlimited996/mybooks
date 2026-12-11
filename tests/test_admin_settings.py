@@ -14,6 +14,7 @@ from unittest import mock
 
 from webserver.handlers import admin as admin_module
 from webserver.handlers.admin import AdminSettings
+from webserver.models import Reader
 
 
 class FakeHandler:
@@ -56,6 +57,65 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("ok", rsp["err"])
         self.assertTrue(saved["ENABLE_GUEST_DOWNLOAD_QUOTA"])
         self.assertEqual(3, saved["GUEST_DOWNLOAD_QUOTA"])
+
+    def test_homepage_booklist_count_clamped(self):
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": 99})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(12, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        # 旧缓存页/脚本传空串、null 或 bool 都按默认 2 处理
+        for empty in ("", None, True):
+            rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": empty})
+            self.assertEqual("ok", rsp["err"])
+            self.assertEqual(2, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": "oops"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(2, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": "5"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(5, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+    def test_failed_save_rolls_back_booklist_count(self):
+        """写盘失败时 CONF 里的数量必须回滚，避免首页使用未持久化的值。"""
+        handler = FakeHandler({"HOMEPAGE_BOOKLIST_COUNT": 9})
+
+        def fake_save(self, args):
+            # 模拟 save_extra_settings 先更新 CONF、随后写盘失败
+            admin_module.CONF["HOMEPAGE_BOOKLIST_COUNT"] = 9
+            return {"err": "file.permission", "msg": "x"}
+
+        with mock.patch.dict(
+            admin_module.CONF, {"HOMEPAGE_BOOKLIST_COUNT": 2}, clear=False
+        ), mock.patch.object(
+            admin_module.SettingsSaver, "save_extra_settings", fake_save
+        ):
+            asyncio.run(AdminSettings.post(handler))
+            # 必须在 patch 块内断言，否则 patch 退出时会把 CONF 恢复成入场快照，
+            # 断言看到的是环境默认值而不是 handler 回滚结果（会变成假绿）。
+            self.assertEqual(2, admin_module.CONF["HOMEPAGE_BOOKLIST_COUNT"])
+
+        self.assertEqual("file.permission", handler.written["err"])
+
+    def test_restart_save_response_includes_normalized_count(self):
+        """需要重启的保存分支没有完整 rsp，也要回传夹紧后的数量供设置页回显。"""
+        handler = FakeHandler({"HOMEPAGE_BOOKLIST_COUNT": 99})
+
+        def fake_save(self, args):
+            # 模拟 save_extra_settings 已把（可能未夹紧的）值写进 CONF
+            admin_module.CONF["HOMEPAGE_BOOKLIST_COUNT"] = 99
+            return {"err": "ok", "msg": "need restart"}
+
+        with mock.patch.dict(
+            admin_module.CONF, {"HOMEPAGE_BOOKLIST_COUNT": 2}, clear=False
+        ), mock.patch.object(
+            admin_module.SettingsSaver, "save_extra_settings", fake_save
+        ):
+            asyncio.run(AdminSettings.post(handler))
+
+        self.assertEqual("ok", handler.written["err"])
+        self.assertEqual(12, handler.written["rsp"]["HOMEPAGE_BOOKLIST_COUNT"])
 
     def test_site_url_normalized(self):
         """尾部斜杠必须剥掉，否则前端会拼出 https://host//s/<token>。"""
@@ -247,6 +307,108 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertNotIn("EMAIL_IMPORT_MAX_PENDING_ITEMS", saved)
         self.assertNotIn("EMAIL_IMPORT_QUARANTINE_PATH", saved)
 
+    def test_new_user_permission_defaults_saved_as_bool(self):
+        rsp, saved = self.post({
+            "NEW_USER_PERMISSION_LOGIN": True,
+            "NEW_USER_PERMISSION_READ": True,
+            "NEW_USER_PERMISSION_DOWNLOAD": True,
+            "NEW_USER_PERMISSION_UPLOAD": False,
+            "NEW_USER_PERMISSION_EDIT": "false",
+            "NEW_USER_PERMISSION_DELETE": False,
+            "NEW_USER_PERMISSION_PUSH": False,
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_LOGIN"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_READ"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_DOWNLOAD"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_UPLOAD"])
+        # 手写字串不能被当成真值，否则升级后权限会被悄悄放开
+        self.assertIs(False, saved["NEW_USER_PERMISSION_EDIT"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_DELETE"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_PUSH"])
+
+    def test_new_user_permission_defaults_kept_when_absent(self):
+        """旧版缓存前端不带新键时，落盘参数里必须补回当前值而不是丢掉。"""
+        with mock.patch.dict(
+            admin_module.CONF,
+            {
+                "NEW_USER_PERMISSION_READ": False,
+                "NEW_USER_PERMISSION_EDIT": True,
+            },
+        ):
+            rsp, saved = self.post({"site_title": "abc"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_READ"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_EDIT"])
+
+    def test_legacy_group_switch_translated_for_old_clients(self):
+        """升级后仍按旧键调 API 的客户端：只 POST 旧开关也要作用到逐项默认值。"""
+        rsp, saved = self.post({
+            "ALLOW_NEW_USER_MANAGE_BOOK": False,
+            "ALLOW_NEW_USER_PUSH_BOOK": False,
+        })
+        self.assertEqual("ok", rsp["err"])
+        for key in (
+            "NEW_USER_PERMISSION_UPLOAD",
+            "NEW_USER_PERMISSION_DOWNLOAD",
+            "NEW_USER_PERMISSION_EDIT",
+            "NEW_USER_PERMISSION_DELETE",
+            "NEW_USER_PERMISSION_PUSH",
+        ):
+            self.assertIs(False, saved[key], key)
+        self.assertIs(True, saved["NEW_USER_PERMISSION_READ"])
+        # 旧键仍要落盘，降级/旧脚本读取时不至于丢配置
+        self.assertIs(False, saved["ALLOW_NEW_USER_MANAGE_BOOK"])
+        self.assertIs(False, saved["ALLOW_NEW_USER_PUSH_BOOK"])
+
+    def test_stale_tab_echo_still_translates_legacy_change(self):
+        """旧页签升级后会带新后端回显的逐项键：改旧开关时未改动的项要跟随翻译。"""
+        echo = {
+            "ALLOW_NEW_USER_MANAGE_BOOK": True,
+            "NEW_USER_PERMISSION_UPLOAD": True,
+            "NEW_USER_PERMISSION_DOWNLOAD": True,
+            "NEW_USER_PERMISSION_EDIT": True,
+            "NEW_USER_PERMISSION_DELETE": True,
+        }
+        with mock.patch.dict(admin_module.CONF, echo):
+            rsp, saved = self.post(
+                dict(echo, ALLOW_NEW_USER_MANAGE_BOOK=False)
+            )
+        self.assertEqual("ok", rsp["err"])
+        for key in (
+            "NEW_USER_PERMISSION_UPLOAD",
+            "NEW_USER_PERMISSION_DOWNLOAD",
+            "NEW_USER_PERMISSION_EDIT",
+            "NEW_USER_PERMISSION_DELETE",
+        ):
+            self.assertIs(False, saved[key], key)
+
+    def test_new_page_change_not_overridden_by_unchanged_legacy_switch(self):
+        """新页面只改逐项键、旧键原样回显时，逐项键不能被旧开关翻译覆盖。"""
+        with mock.patch.dict(
+            admin_module.CONF,
+            {
+                "ALLOW_NEW_USER_MANAGE_BOOK": True,
+                "NEW_USER_PERMISSION_UPLOAD": True,
+                "NEW_USER_PERMISSION_EDIT": True,
+            },
+        ):
+            rsp, saved = self.post({
+                "ALLOW_NEW_USER_MANAGE_BOOK": True,
+                "NEW_USER_PERMISSION_UPLOAD": True,
+                "NEW_USER_PERMISSION_EDIT": False,
+            })
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_EDIT"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_UPLOAD"])
+
+    def test_permission_keys_are_persistable(self):
+        """新增逐项键必须同时进设置页白名单，否则保存时会被 dumpfile 丢掉。"""
+        from webserver.base.setting_saver import ADMIN_SETTING_KEYS
+
+        for key in Reader.SIGNUP_PERMISSION_KEYS:
+            self.assertIn(key, ADMIN_SETTING_KEYS, key)
+
 
 class TestAdminSettingsGet(unittest.TestCase):
     """GET /api/admin/settings 的首页配置必须与 /api/homepage 渲染口径一致。"""
@@ -281,6 +443,16 @@ class TestAdminSettingsGet(unittest.TestCase):
             rsp["settings"]["HOMEPAGE_CONFIG"]["hidden"],
             ["index.booklistRecommendation"],
         )
+
+    def test_booklist_count_echoes_effective_value(self):
+        """设置页要显示真正生效的夹紧值，而不是 auto.py 里的越界/脏值。"""
+        rsp = self.get({"HOMEPAGE_BOOKLIST_COUNT": 99})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(12, rsp["settings"]["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp = self.get({"HOMEPAGE_BOOKLIST_COUNT": None})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(2, rsp["settings"]["HOMEPAGE_BOOKLIST_COUNT"])
 
 
 if __name__ == "__main__":
