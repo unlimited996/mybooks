@@ -19,9 +19,11 @@ import unittest
 from unittest import mock
 
 from webserver.handlers.book import BookTxtParser
+from webserver.plugins.parser.txt import TXT_PARSER_VERSION
 
 TOC_INDEX = {
     "encoding": "GB18030",
+    "version": TXT_PARSER_VERSION,
     "toc": [
         {"id": 1, "title": "第一章 起", "start": 0, "end": 100},
         {"id": 2, "title": "第二章 承", "start": 100, "end": -1},

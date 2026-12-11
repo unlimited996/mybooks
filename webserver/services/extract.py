@@ -12,7 +12,7 @@ import traceback
 
 from webserver import loader
 from webserver.services import AsyncService
-from webserver.plugins.parser.txt import TxtParser
+from webserver.plugins.parser.txt import TxtParser, TXT_PARSER_VERSION
 
 CONF = loader.get_settings()
 
@@ -26,6 +26,10 @@ def load_txt_content_index(content_path):
 
     读侧要与写侧（store_txt_content）用同一套判据：toc 不是非空 list 时前端
     拿到的是 null，而文件存在就算"就绪"，那本书等于永远打不开。
+
+    版本校验：v2 之前的索引用的是「100 字节 chardet + 文本模式 tell()」，
+    编码和 start/end 字节偏移都可能是错的（阅读乱码/章节错位的根源）。
+    旧版索引一律按坏索引处理：删除并返回 None，由调用方用新解析器重建。
     """
     if not os.path.isfile(content_path):
         return None
@@ -36,6 +40,8 @@ def load_txt_content_index(content_path):
         encoding = meta["encoding"]
         if not isinstance(content, list) or not content:
             raise ValueError("toc is not a non-empty list")
+        if int(meta.get("version", 1)) < TXT_PARSER_VERSION:
+            raise ValueError("outdated txt index version")
         return {"content": content, "encoding": encoding}
     except (OSError, ValueError, KeyError, TypeError) as e:
         logging.warning("Broken txt content index, rebuilding: %s (%s)", content_path, e)

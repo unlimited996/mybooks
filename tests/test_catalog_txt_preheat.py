@@ -20,9 +20,11 @@ from webserver.handlers.book import BookUpload
 from webserver.services import AsyncService
 from webserver.services.catalog import CatalogExtractService
 from webserver.services.extract import ExtractService, load_txt_content_index
+from webserver.plugins.parser.txt import TXT_PARSER_VERSION
 
 TXT_TOC = {
     "encoding": "GB18030",
+    "version": TXT_PARSER_VERSION,
     "toc": [
         {"id": 1, "title": "第一章 起", "start": 0, "end": 100},
         {"id": 2, "title": "第二章 承", "start": 100, "end": -1},
@@ -30,6 +32,7 @@ TXT_TOC = {
 }
 SINGLE_CHAPTER_TOC = {
     "encoding": "GB18030",
+    "version": TXT_PARSER_VERSION,
     "toc": [{"id": 1, "title": "正文", "start": 26, "end": -1}],
 }
 
@@ -275,6 +278,17 @@ class TestLoadTxtContentIndex(TempDirMixin, unittest.TestCase):
 
         self.assertEqual(load_txt_content_index(self.path),
                          {"content": TXT_TOC["toc"], "encoding": TXT_TOC["encoding"]})
+
+    def test_outdated_index_is_dropped(self):
+        for payload in (
+            {"encoding": "utf-8", "toc": TXT_TOC["toc"]},
+            {"encoding": "utf-8", "version": 1, "toc": TXT_TOC["toc"]},
+        ):
+            with self.subTest(payload=payload):
+                with open(self.path, "w", encoding="utf8") as f:
+                    json.dump(payload, f)
+                self.assertIsNone(load_txt_content_index(self.path))
+                self.assertFalse(os.path.exists(self.path))
 
     def test_truncated_json_is_dropped(self):
         with open(self.path, "w", encoding="utf8") as f:

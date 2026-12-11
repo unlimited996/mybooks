@@ -55,7 +55,7 @@ from webserver.services.book_review_service import BookReviewService
 from webserver.recommend import RecommendConfig, RecommendContext, home_seed, utc_now
 from webserver.plugins.meta import douban, douban_v2
 from webserver.plugins.meta.bookbarn_tags import BookBarnTags
-from webserver.plugins.parser.txt import get_content_encoding
+from webserver.plugins.parser.txt import decode_txt_slice, get_file_encoding
 from webserver.handlers.audio import AudioUtils
 from webserver import constants
 from webserver.constants import COLUMN_CATEGORY, CALIBRE_COLUMN_CATEGORY
@@ -4331,10 +4331,15 @@ class TxtRead(BaseHandler):
                 content = file.read(end - start)
         if not content:
             return {"err": "format error", "msg": _("空文件")}
-        encode = get_content_encoding(content)
+        # 编码与目录索引同源：旧版对每个切片单独 chardet，中文 UTF-8 切片会被
+        # 误判成 cp720 等单字节编码导致整段乱码。索引带版本校验（旧版索引的编码
+        # 与字节偏移都不可信，load 时已自动失效），无索引时用大样本可靠检测。
+        cached = load_txt_content_index(ExtractService.txt_content_path(int(bid)))
+        encode = cached["encoding"] if cached else get_file_encoding(fpath)
         # 阅读器用 v-html 渲染；TXT 是纯文本，先转义再保留换行，避免正文里的
-        # HTML 事件处理器在读者浏览器执行。
-        content = html.escape(content.decode(encoding=encode, errors='ignore').replace("\r", ""), quote=False)
+        # HTML 事件处理器在读者浏览器执行。切片解码用 replace 并去掉首尾断字
+        # 产生的替换符，不再用 ignore 悄悄丢字。
+        content = html.escape(decode_txt_slice(content, encode).replace("\r", ""), quote=False)
         content = content.replace("\n", "<br>")
         return {"err": "ok", "content": content}
 
@@ -4359,7 +4364,7 @@ class BookTxtParser(BaseHandler):
         # 解压后的目录
         fdir = os.path.join(CONF["extract_path"], str(book["id"]))
         # txt 解析出的目录文件
-        content_path = fdir + "/content.json"
+        content_path = os.path.join(fdir, "content.json")
         # 坏索引（旧版本非原子写入 / 进程被杀 / 磁盘满）会在 load_txt_content_index
         # 里被删掉并返回 None，于是这次读取退化成「没解析过」，由下面入队重建
         cached = load_txt_content_index(content_path)

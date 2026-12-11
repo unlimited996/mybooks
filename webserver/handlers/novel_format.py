@@ -11,7 +11,6 @@
 
 只处理 TXT：小说排版算法基于纯文本，EPUB 等格式不在本功能范围内。
 """
-import codecs
 import logging
 import os
 import shutil
@@ -24,7 +23,7 @@ import tornado.escape
 from webserver.handlers.base import BaseHandler, js, is_admin
 from webserver.i18n import _
 from webserver.loader import get_settings
-from webserver.plugins.parser.txt import get_content_encoding
+from webserver.plugins.parser.txt import decode_text_bytes
 from webserver.services.extract import ExtractService
 
 CONF = get_settings()
@@ -32,8 +31,6 @@ CONF = get_settings()
 # 单本上限：100MB 纯文本（约 5000 万字）。前端只渲染 5 万字预览，但排版本身要把
 # 整本读进内存，超大文件仍会明显吃内存/耗时，所以保留这道硬上限防止误操作。
 MAX_TEXT_BYTES = 100 * 1024 * 1024
-# 编码检测只需要样本，整本读进来再交给 chardet 会白白多占一份内存
-ENCODING_SAMPLE_BYTES = 64 * 1024
 # 繁简转换单次上限：纯 Python OpenCC 是逐词匹配，超大文本会长时间占住请求线程
 MAX_CONVERT_CHARS = 8 * 1024 * 1024
 
@@ -62,64 +59,15 @@ def _clean_author(value):
 
 
 
-def _normalize_encoding(name):
-    """把 chardet 的各种写法收敛到 Python 能稳定解码的几种。"""
-    n = (name or "").strip().lower().replace("_", "-")
-    if not n:
-        return ""
-    if "gb" in n or n in ("hz-gb-2312", "euc-cn", "cp936"):
-        return "gb18030"
-    if "big5" in n or "cp950" in n:
-        return "big5"
-    if "utf-16" in n or "utf16" in n:
-        return "utf-16"
-    if "utf-8" in n or "utf8" in n:
-        return "utf-8"
-    return name
-
-
-# BOM 判断顺序要从长到短：UTF-32 LE 的前两字节和 UTF-16 LE 相同
-_TEXT_BOMS = (
-    (codecs.BOM_UTF8, "utf-8-sig"),
-    (codecs.BOM_UTF32_LE, "utf-32"),
-    (codecs.BOM_UTF32_BE, "utf-32"),
-    (codecs.BOM_UTF16_LE, "utf-16"),
-    (codecs.BOM_UTF16_BE, "utf-16"),
-)
-
-
 def _decode_novel_text(raw):
     """把 TXT 字节解码成 Unicode，返回 (text, encoding)。
 
-    背景：以前只信 chardet 的第一个猜测，猜错（或旧版本直接按 UTF-8 解）时
-    GBK 小说会整本变成替换字符，而且写回时还会按错误编码覆盖原文件。
-    这里按「BOM → 严格 UTF-8 → chardet → 常见中文编码」逐个试，只接受能整本
-    严格解码的候选；全部失败时才按替换字符最少的方案容错。
+    算法已下沉到 plugins.parser.txt.decode_text_bytes，与 TXT 目录解析、
+    在线阅读切片共用同一套：BOM → 整本严格 UTF-8 → chardet 白名单 →
+    常见中文编码逐个严格试解；全部失败时选替换字符最少的方案容错。
+    （chardet 的单字节编码猜测如 cp720 不可信，一律排除，防止整本乱码。）
     """
-    for bom, enc in _TEXT_BOMS:
-        if raw.startswith(bom):
-            text = raw.decode(enc, errors="replace").lstrip("\ufeff")
-            return text, enc
-
-    sample = raw[:ENCODING_SAMPLE_BYTES]
-    candidates = []
-    for enc in (_normalize_encoding(get_content_encoding(sample)), "utf-8", "gb18030", "big5"):
-        if enc and enc not in candidates:
-            candidates.append(enc)
-
-    for enc in candidates:
-        try:
-            return raw.decode(enc), enc
-        except (LookupError, UnicodeDecodeError):
-            continue
-
-    best = None
-    for enc in candidates:
-        text = raw.decode(enc, errors="replace")
-        bad = text.count("\ufffd")
-        if best is None or bad < best[0]:
-            best = (bad, text, enc)
-    return best[1], best[2]
+    return decode_text_bytes(raw)
 
 
 def _get_txt_path(handler, book_id):
