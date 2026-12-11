@@ -471,7 +471,7 @@
       "change_password_ok": "密碼修改成功",
       "password_mismatch": "兩次輸入的密碼不一致",
       "upload_count": "上傳數量",
-      "downloadHistoryHint": "含歷史記錄（最多 60 條）"
+      "downloadHistoryHint": "含歷史記錄（最多 60 條）",
       "password_mismatch": "兩次輸入的密碼不一致",
       "batch_set_permissions": "批次設定權限",
       "batch_selected": "已選 {count} 人",
