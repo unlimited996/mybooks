@@ -305,6 +305,26 @@ class BookSearch:
         return None
 
     @staticmethod
+    def get_book_catalog(book):
+        """按 provider_key 路由到插件的目录能力，返回参考作品的前 10 章标题列表。
+
+        供 AI 更新流程在调模型前做章节前置校验/填充真实目录。
+        插件未实现 get_catalog、无 provider_key 或抓取失败时返回 []，不阻塞主流程。
+        """
+        key = getattr(book, "provider_key", "") or ""
+        if not key:
+            return []
+        plugin = BookSearch._find_plugin_by_provider_key(key)
+        getter = getattr(plugin, "get_catalog", None) if plugin else None
+        if not callable(getter):
+            return []
+        try:
+            return list(getter(book) or [])[:10]
+        except Exception as e:
+            logging.warning("[BookSearch]get catalog failed for %s: %s", key, e)
+            return []
+
+    @staticmethod
     def get_cover(provider_key, cover_url):
         logging.debug(f"[Meta]Try to get cover for {provider_key}, url:{cover_url}")
         plugin = BookSearch._find_plugin_by_provider_key(provider_key)

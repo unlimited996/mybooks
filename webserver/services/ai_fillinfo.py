@@ -8,12 +8,20 @@ from webserver.i18n import _
 from webserver import loader, utils
 from webserver.base import modules as feature_modules
 from webserver.assistant.book_ai_client import AIBookInfo, BookAIClient
-from webserver.constants import CALIBRE_COLUMN_CATEGORY
+from webserver.constants import CALIBRE_COLUMN_CATEGORY, CALIBRE_COLUMN_CATALOG
 from webserver.services import AsyncService
 from webserver.services.background_service import BackgroundService, BackgroundTask
 from webserver.plugins.meta.douban import str2date
 
 CONF = loader.get_settings()
+
+#: AI 更新成功后追加的标签，便于事后按标签筛选、排查异常更新
+AI_UPDATE_TAG = "AI更新信息"
+#: 搜索参考全部低相关/作者冲突/目录不一致时追加的标签；
+#: 带此标签的书批量默认跳过（不搜索不调模型），人工核对后移除标签或用单书强制更新重试
+AI_REVIEW_TAG = "AI待复核"
+#: 新简介低于该字数视为「明显不完整」，不允许覆盖原简介
+SUMMARY_MIN_CHARS = 50
 
 
 class AIFillInfoService(AsyncService):
@@ -90,27 +98,36 @@ class AIFillInfoService(AsyncService):
             return _("请先在系统管理中设置 DeepSeek API 密钥")
         return ""
 
-    def _apply_ai_info(self, book_id: int, info: AIBookInfo) -> bool:
+    def _apply_ai_info(self, book_id: int, info: AIBookInfo) -> tuple:
+        """返回 (是否成功, 失败原因)。写库前重读元数据并过三重校验，校验不过不写。"""
         allow_category = CONF.get("AI_ALLOW_SET_CATEGORY", True)
         try:
             # 搜索可能持续数分钟，写库前重新读取，避免用旧快照覆盖这期间的其他编辑
             mi = self.db.get_metadata(book_id, index_is_id=True)
+        except Exception as e:
+            logging.error("[AIFill] Failed to read metadata before apply id=%d: %s", book_id, e)
+            return False, _("读取书籍元数据失败")
+
+        valid, reject_reason = self._validate_ai_info(book_id, mi, info)
+        if not valid:
+            return False, reject_reason
+
+        try:
             # 标签是「追加」而不是替换：保留书库原有标签（如「精校」「网络小说」），
             # 只把 AI 新给出的标签补进去，避免一次 AI 更新把人工整理过的标签冲掉。
-            if info.tags:
-                merged = list(mi.tags or [])
-                lowered = {str(t).strip().lower() for t in merged}
-                for tag in info.tags:
-                    value = str(tag).strip()
-                    if value and value.lower() not in lowered:
-                        merged.append(value)
-                        lowered.add(value.lower())
-                mi.tags = merged
+            # 同时无条件打上 AI_UPDATE_TAG，便于事后按标签筛选、排查异常更新。
+            merged = list(mi.tags or [])
+            lowered = {str(t).strip().lower() for t in merged}
+            for tag in list(info.tags or []) + [AI_UPDATE_TAG]:
+                value = str(tag).strip()
+                if value and value.lower() not in lowered:
+                    merged.append(value)
+                    lowered.add(value.lower())
+            mi.tags = merged
             if info.summary:
                 mi.comments = info.comments
             elif info.author_intro and not (mi.comments or "").strip():
                 # 只有作者简介时，不用它覆盖已有的原书简介
-                mi.comments = info.comments
                 mi.comments = info.comments
             if info.category and allow_category:
                 mi.set(CALIBRE_COLUMN_CATEGORY, info.category)
@@ -154,13 +171,161 @@ class AIFillInfoService(AsyncService):
                 info.tags,
                 info.authors
             )
-            return True
+            return True, ""
         except Exception as e:
             logging.error("[AIFill] Failed to write metadata for id=%d: %s", book_id, e)
+            return False, _("写入元数据失败")
+
+    def _should_skip(self, mi) -> tuple:
+        """批量更新（force=False）时的跳过判定，返回 (是否跳过, 原因)。
+
+        两条规则都不搜索、不调模型，零 token：
+        1. 带「AI待复核」标签：此前已判定参考无法可靠匹配，等待人工核对；
+        2. 带「AI更新信息」标签且信息完整：已成功更新过，无需重复消耗。
+        带更新标签但信息仍不完整的（如简介仍缺失）不跳过，允许再次补全。
+        """
+        tags = {str(t).strip() for t in (getattr(mi, "tags", None) or [])}
+        if AI_REVIEW_TAG in tags:
+            return True, _("已标记「AI待复核」，人工核对后移除该标签或用单书强制更新重试")
+        if AI_UPDATE_TAG in tags and self._info_complete(mi):
+            return True, _("信息完整且已完成过 AI 更新，跳过")
+        return False, ""
+
+    @classmethod
+    def _info_complete(cls, mi) -> bool:
+        """信息完整 = 作者有效（非空/佚名/未知）+ 简介达到基本长度 + 有封面。"""
+        if not BookAIClient.has_effective_author(getattr(mi, "authors", None) or []):
+            return False
+        if len(cls._plain_text(getattr(mi, "comments", "") or "")) < SUMMARY_MIN_CHARS:
+            return False
+        return bool(getattr(mi, "has_cover", False))
+
+    def _local_chapters(self, mi) -> list:
+        """书库已有目录的前 10 章（供调模型前的章节前置校验）。"""
+        try:
+            chapters = self._parse_catalog_chapters(mi.get(CALIBRE_COLUMN_CATALOG, "") or "")
+            return BookAIClient._chapter_titles_for_compare(chapters)[:10]
+        except Exception:
+            return []
+
+    @staticmethod
+    def _needs_review(client) -> bool:
+        """本次失败是否属于「参考无法可靠匹配」的前置拦截（应打待复核标签）。"""
+        return getattr(client, "last_reject_code", "") in BookAIClient.REVIEW_REJECT_CODES
+
+    def _mark_review_needed(self, book_id: int) -> bool:
+        """只追加「AI待复核」标签，不改动其他任何字段；失败不影响主流程。"""
+        try:
+            mi = self.db.get_metadata(book_id, index_is_id=True)
+            tags = list(mi.tags or [])
+            if AI_REVIEW_TAG in {str(t).strip() for t in tags}:
+                return True
+            tags.append(AI_REVIEW_TAG)
+            mi.tags = tags
+            self.db.set_metadata(book_id, mi, ignore_errors=True, force_changes=True)
+            logging.info("[AIFill] Mark review-needed id=%d", book_id)
+            return True
+        except Exception as e:
+            logging.error("[AIFill] Failed to mark review-needed id=%d: %s", book_id, e)
             return False
 
-    def _should_skip(self, mi) -> bool:
-        return False
+    # ------------------------------------------------------------------
+    # 写入前校验：作者严格一致 / 前十章逐项比对 / 简介完整性。
+    # 目标：AI 或搜索源把「其他作者的同名作品」当成本书时（如《我是一具尸体》），
+    # 宁可拒绝更新，也不能用错误信息覆盖书库原有数据。
+    # ------------------------------------------------------------------
+
+    # 章节工具已下沉到 BookAIClient（供调模型前的目录前置校验复用），
+    # 此处保留委托，维持既有调用与测试不变。
+    @classmethod
+    def _cn_num_to_int(cls, text):
+        return BookAIClient._cn_num_to_int(text)
+
+    @classmethod
+    def _norm_chapter_title(cls, title):
+        return BookAIClient._norm_chapter_title(title)
+
+    @staticmethod
+    def _parse_catalog_chapters(catalog_text):
+        return BookAIClient._parse_catalog_chapters(catalog_text)
+
+    @classmethod
+    def _chapters_consistent(cls, local_chapters, remote_chapters):
+        return BookAIClient._chapters_consistent(local_chapters, remote_chapters)
+
+    @staticmethod
+    def _plain_text(html_text) -> str:
+        text = re.sub(r"<[^>]+>", "", str(html_text or ""))
+        return re.sub(r"\s+", "", text)
+
+    @classmethod
+    def _summary_usable(cls, mi, summary) -> tuple:
+        """新简介是否允许覆盖原简介。返回 (可用, 不可用原因)。
+
+        拒绝场景：为空、明显不完整（过短/省略号结尾/占位语）、
+        明确指向其他作品、或明显短于已有的完整原简介。
+        """
+        text = str(summary or "").strip()
+        plain = cls._plain_text(text)
+        if not plain:
+            return False, _("简介为空")
+        if len(plain) < SUMMARY_MIN_CHARS:
+            return False, _("新简介过短（%d 字），疑似不完整") % len(plain)
+        if re.search(r"(…|\.{3})$", text):
+            return False, _("新简介以省略号结尾，疑似不完整")
+        if re.search(r"(暂无简介|信息不足|无法确定|未找到|无法获取|未知简介)", plain):
+            return False, _("新简介为占位内容")
+        # 简介明确提到其他书名且全文未提及本书书名 → 与当前作品不匹配
+        title_norm = BookAIClient._norm_title(getattr(mi, "title", ""))
+        refs = [BookAIClient._norm_title(r) for r in re.findall(r"《([^》]{1,80})》", text)]
+        refs = [r for r in refs if r]
+        if refs and title_norm and all(r != title_norm for r in refs):
+            if title_norm not in BookAIClient._norm_title(text):
+                return False, _("新简介提及的作品与当前书籍不一致")
+        # 原简介已较完整时，拒绝被明显更短的新简介覆盖
+        old_plain = cls._plain_text(getattr(mi, "comments", "") or "")
+        if old_plain and len(plain) < 200 and len(plain) < len(old_plain) * 0.5:
+            return False, _("新简介明显短于原简介，保留原简介")
+        return True, ""
+
+    def _validate_ai_info(self, book_id: int, mi, info: AIBookInfo) -> tuple:
+        """写入前综合校验。返回 (允许更新, 拒绝原因)。
+
+        - 作者：书库作者有效（非空/佚名/未知）时，AI 返回作者必须一致，否则禁止更新；
+        - 章节：新旧数据都能拿到前十章名单时逐项比对，不一致禁止更新；
+        - 简介：缺失/不完整/不匹配时不禁止整本更新，但剥离 summary，不覆盖原简介。
+        """
+        try:
+            if not BookAIClient.authors_match(mi.authors or [], info.authors or []):
+                reason = _("作者不一致（书库：%s / AI：%s），已阻止更新") % (
+                    "、".join(mi.authors or []) or _("空"),
+                    "、".join(info.authors or []) or _("空"),
+                )
+                logging.warning(
+                    "[AIFill] Reject id=%d title=%s: author mismatch (db=%s ai=%s)",
+                    book_id, mi.title, mi.authors, info.authors,
+                )
+                return False, reason
+
+            local_chapters = self._parse_catalog_chapters(mi.get(CALIBRE_COLUMN_CATALOG, "") or "")
+            if not self._chapters_consistent(local_chapters, info.chapters):
+                reason = _("AI 返回作品的前十章与本书目录不一致，已阻止更新")
+                logging.warning(
+                    "[AIFill] Reject id=%d title=%s: chapter mismatch (db=%s ai=%s)",
+                    book_id, mi.title, local_chapters[:10], info.chapters[:10],
+                )
+                return False, reason
+
+            if info.summary:
+                usable, why = self._summary_usable(mi, info.summary)
+                if not usable:
+                    logging.warning("[AIFill] Drop summary id=%d title=%s: %s", book_id, mi.title, why)
+                    info.summary = ""
+        except Exception as e:
+            # 校验自身出错时宁可不更新，也不能带着疑问写库
+            logging.error("[AIFill] Validate error id=%d: %s", book_id, e)
+            return False, _("更新前校验异常，已阻止更新")
+        return True, ""
 
     def start_batch(self, idlist: list) -> bool:
         """同步抢占运行状态，避免两个请求同时入队。"""
@@ -196,9 +361,11 @@ class AIFillInfoService(AsyncService):
             logging.error(f"[AIFill] Failed:{e}")
             return {"status": "fail", "msg": msg}
 
-        if not force and self._should_skip(mi):
-            logging.info("[AIFill] Skip book id=%d (already has complete info)", book_id)
-            return {"status": "skip", "msg": _("作者信息不完整，可能导致信息错误，跳过更新")}
+        if not force:
+            skip, skip_reason = self._should_skip(mi)
+            if skip:
+                logging.info("[AIFill] Skip book id=%d: %s", book_id, skip_reason)
+                return {"status": "skip", "msg": skip_reason}
 
         try:
             client = self._make_client()
@@ -212,10 +379,14 @@ class AIFillInfoService(AsyncService):
             isbn=mi.isbn or "",
             language=self._language_hint(mi),
             search_mode="deep",
+            local_chapters=self._local_chapters(mi),
         )
 
         if info is None:
-            msg = _("AI 调用失败（接口异常或返回格式无法解析），请查看日志")
+            msg = getattr(client, "last_reject_reason", "") or _("AI 调用失败（接口异常或返回格式无法解析），请查看日志")
+            if self._needs_review(client):
+                self._mark_review_needed(book_id)
+                msg += _("（已标记「AI待复核」，后续批量更新将跳过本书）")
             logging.warning("[AIFill] %s book_id=%s", msg, book_id)
             return {"status": "fail", "msg": msg}
         if not info.is_valid():
@@ -230,7 +401,7 @@ class AIFillInfoService(AsyncService):
             logging.warning("[AIFill] %s", msg)
             return {"status": "fail", "msg": msg}
 
-        ok = self._apply_ai_info(book_id, info)
+        ok, apply_msg = self._apply_ai_info(book_id, info)
         if ok:
             return {
                 "status": "ok",
@@ -238,7 +409,7 @@ class AIFillInfoService(AsyncService):
                 "category": info.category,
                 "tags": info.tags,
             }
-        return {"status": "fail", "msg": _("写入元数据失败")}
+        return {"status": "fail", "msg": apply_msg or _("写入元数据失败")}
 
     def _module_disabled(self) -> bool:
         return not feature_modules.module_enabled(feature_modules.MODULE_AI)
@@ -328,8 +499,9 @@ class AIFillInfoService(AsyncService):
                 self.current_book_id = book_id
                 try:
                     mi = self.db.get_metadata(book_id, index_is_id=True)
-                    if not force and self._should_skip(mi):
-                        logging.info("[AIFill] Skip book id=%d (complete info exists)", book_id)
+                    skip, skip_reason = (False, "") if force else self._should_skip(mi)
+                    if skip:
+                        logging.info("[AIFill] Skip book id=%d: %s", book_id, skip_reason)
                         self.count_skip += 1
                     else:
                         pending.append((book_id, mi))
@@ -353,14 +525,19 @@ class AIFillInfoService(AsyncService):
                         isbn=mi.isbn or "",
                         language=self._language_hint(mi),
                         search_mode="deep",
+                        local_chapters=self._local_chapters(mi),
                     )
                     if info and info.is_valid():
                         updates.append((book_id, info))
                     else:
+                        reject_reason = getattr(client, "last_reject_reason", "")
+                        if self._needs_review(client):
+                            self._mark_review_needed(book_id)
                         logging.warning(
-                            "[AIFill] AI returned no valid info for id=%d title=%s",
+                            "[AIFill] AI returned no valid info for id=%d title=%s%s",
                             book_id,
                             mi.title,
+                            ("：" + reject_reason) if reject_reason else "",
                         )
                         self.count_fail += 1
                 except Exception as e:
@@ -372,10 +549,11 @@ class AIFillInfoService(AsyncService):
                     logging.warning("[AIFill] AI module disabled before apply, stop")
                     self._finish_task(failed=True, error_msg=_("AI 功能已关闭"))
                     return
-                ok = self._apply_ai_info(book_id, info)
+                ok, apply_msg = self._apply_ai_info(book_id, info)
                 if ok:
                     self.count_done += 1
                 else:
+                    logging.warning("[AIFill] Apply failed/rejected id=%d: %s", book_id, apply_msg)
                     self.count_fail += 1
             self._update_task_progress()
         self._finish_task(cancelled=self.cancel_requested)

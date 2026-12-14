@@ -203,6 +203,9 @@ class DoubanBookApi(object):
         mi.timestamp = utcnow()
         mi.douban_author_intro = book["author_intro"]
         mi.douban_subtitle = book.get("subtitle", None)
+        # 豆瓣 book 对象自带 catalog 字段（纯文本目录，按行分章），
+        # 映射出来供 AI 更新的章节前置校验使用，无需额外请求
+        mi.catalog = book.get("catalog") or ""
         mi.website = "https://book.douban.com/subject/%s/" % book["id"]
         mi.source = u"豆瓣"
         mi.provider_key = KEY

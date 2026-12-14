@@ -10,6 +10,7 @@
 
 import datetime
 import logging
+import re
 import urllib.parse
 from pathlib import Path
 from urllib.parse import urlparse
@@ -93,6 +94,37 @@ def _parse_book_box(box):
         "cover_url": cover_url,
         "url": book_url,
     }
+
+
+def fetch_catalog(book_url, limit=10):
+    """抓取书籍完整目录页（/read/{id}/），返回正序前 limit 个章节标题。
+
+    该站目录页为单页全量正序章节列表（已实测《我是一具尸体》/read/162/），
+    取链接文本作为章节名；失败返回 []，不影响搜索主流程。
+    """
+    match = re.search(r"/book/(\d+)/?", book_url or "")
+    if not match:
+        return []
+    book_id = match.group(1)
+    url = "%s/read/%s/" % (_SITE_ROOT, book_id)
+    try:
+        resp = requests.get(url, headers=CHROME_MOBILE_HEADERS, timeout=10)
+        resp.raise_for_status()
+    except requests.exceptions.RequestException as e:
+        logging.error("[Ujxsw]目录请求失败: %s", e)
+        return []
+
+    resp.encoding = resp.apparent_encoding or "utf-8"
+    soup = BeautifulSoup(resp.text, "html.parser")
+    chapters = []
+    pattern = re.compile(r"^/read/%s/\d+\.html$" % book_id)
+    for a in soup.find_all("a", href=pattern):
+        title = a.get_text(strip=True)
+        if title:
+            chapters.append(title)
+        if len(chapters) >= limit:
+            break
+    return chapters
 
 
 def get_cover(cover_url, referer=f"{_SITE_ROOT}/"):

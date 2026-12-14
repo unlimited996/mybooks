@@ -97,6 +97,12 @@ class DoubanMetaPlugin(MetaSourcePlugin):
         except Exception:
             raise RuntimeError({"err": "httprequest.douban.failed", "msg": _("豆瓣接口查询失败")})
 
+    def get_catalog(self, book):
+        """返回参考作品的前 10 章目录（来自豆瓣 book 对象的 catalog 字段，零额外请求）。"""
+        text = getattr(book, "catalog", "") or ""
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        return lines[:10]
+
     def get_cover(self, cover_url):
         return DoubanBookApi.get_cover(cover_url)
 

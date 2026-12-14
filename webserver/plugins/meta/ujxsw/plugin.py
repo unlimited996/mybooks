@@ -53,5 +53,10 @@ class UjxswMetaPlugin(MetaSourcePlugin):
                 mi.cover_data = cover_data
         return mi
 
+    def get_catalog(self, book):
+        """按书籍详情页地址抓取目录页，返回正序前 10 章标题（一次 HTTP 请求）。"""
+        url = getattr(book, "website", "") or ""
+        return api.fetch_catalog(url, limit=10)
+
     def get_cover(self, cover_url):
         return api.get_cover(cover_url)

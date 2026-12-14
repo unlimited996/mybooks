@@ -34,6 +34,9 @@ class AIBookInfo:
     publisher: str = ""
     isbn: str = ""
     series: str = ""
+    # 原书前 10 个章节标题（按章节顺序），仅当参考信息明确给出章节列表时才有值，
+    # 供写库前与书库已有目录逐项比对，识别「同名但不同作品」的错配。
+    chapters: List[str] = field(default_factory=list)
     # 封面来自参考信息源的 cover_url（AI 本身不产图），(格式, 字节) 与 calibre cover_data 一致
     cover_data: Optional[tuple] = None
 
@@ -51,6 +54,19 @@ class AIBookInfo:
 
 
 class BookAIClient:
+    #: 前置拦截原因码：搜索参考层面已能判定无法可靠匹配本书（不调模型，零 token）
+    REJECT_AUTHOR_CONFLICT = "author_conflict"            # 同名作品作者均与本书不一致
+    REJECT_LOW_RELEVANCE = "low_relevance"                # 搜索参考的书名全部与本书不相关
+    REJECT_NO_MATCHED_REFERENCE = "no_matched_reference"  # 找不到与本书作者一致的参考
+    REJECT_CHAPTER_MISMATCH = "chapter_mismatch"          # 参考作品目录与本书前十章不一致
+    #: 以上拦截均表示「需要人工核对」，调用方应据此打「AI待复核」标签
+    REVIEW_REJECT_CODES = frozenset({
+        REJECT_AUTHOR_CONFLICT,
+        REJECT_LOW_RELEVANCE,
+        REJECT_NO_MATCHED_REFERENCE,
+        REJECT_CHAPTER_MISMATCH,
+    })
+
     SYSTEM_PROMPT = (
         "你是一个专业的图书信息分析助手。"
         "用户会提供书名、作者等基础信息，以及从互联网搜索到的参考信息（可能包含多个来源）。"
@@ -68,6 +84,9 @@ class BookAIClient:
         "注意：原始书名中可能含多余字符如()【】等，需自行去除。作者和ISBN可能有误，以参考信息中的内容为准。"
         "标签只需要保留2个。如果信息不足，无法准确确定一本书，或无法返回指定信息，就留空。"
         "图书的作者可能是错误的，当有当参考信息中有作者信息时才要新作者信息。"
+        "重要：如果用户提供的作者不是「未知/佚名」，必须先在参考信息中核对作者身份；"
+        "只有参考信息明确支持同一作者的同一作品时才填写各字段；"
+        "若参考信息实际是其他作者的同名作品，全部字段留空，严禁把他人作品的信息当作本书信息。"
         "请严格按照 JSON 格式输出，不要添加任何额外内容。"
         "输出格式："
         "{"
@@ -79,7 +98,8 @@ class BookAIClient:
         '  "series": "所属丛书/系列，没有则留空字符串",'
         '  "pubdate": "出版年月（如：2026-05或2026）",'
         '  "summary": "搜索到的原书简介原文（优先出版社/豆瓣内容简介，1500字以内；找不到原文时才简要概括；使用书籍元信息语言）",'
-        '  "author_intro": "作者介绍（200字以内，无充分信息时留空字符串）"'
+        '  "author_intro": "作者介绍（200字以内，无充分信息时留空字符串）",'
+        '  "chapters": ["原书前10个章节标题，按章节顺序；仅当参考信息明确给出章节列表时填写，否则留空数组"]'
         "}"
     )
     WEB_SEARCH_PROMPT = (
@@ -98,6 +118,10 @@ class BookAIClient:
 
         self.api_url = api_url
         self.is_deepseek = self._is_official_deepseek(api_url)
+        #: 最近一次 get_book_info 被前置校验拦截的原因（供调用方给出可读的失败提示）
+        self.last_reject_reason = ""
+        #: 最近一次拦截的结构化原因码（REJECT_* 常量），供调用方决定是否标记「AI待复核」
+        self.last_reject_code = ""
         configured_model = model if model else CONF.get("AI_MODEL", "deepseek-chat")
         self.model = self._resolve_model(configured_model)
         if self.model != configured_model:
@@ -403,6 +427,7 @@ class BookAIClient:
             summary=cls._as_text(data.get("summary"))[:2000],
             author_intro=cls._as_text(data.get("author_intro"))[:500],
             pubdate=cls._as_text(data.get("pubdate"))[:20],
+            chapters=[text[:120] for text in cls._as_text_list(data.get("chapters"))[:10]],
         )
 
     def _build_messages(self, lines: list, use_search: bool) -> list:
@@ -455,6 +480,183 @@ class BookAIClient:
         text = re.sub(r"[\s\[\](){}<>《》【】（）:：,，.。!！?？'\"“”‘’_\-—/\\|]+", "", text)
         return text
 
+    #: 视为「无作者」的占位名（比较前已做小写/去标点归一）
+    UNKNOWN_AUTHOR_NAMES = {
+        "佚名", "未知", "匿名", "不详", "无名", "未知作者",
+        "unknown", "anonymous", "unknow", "n/a", "none", "null", "na",
+    }
+
+    @staticmethod
+    def _norm_author(value) -> str:
+        """作者名归一化：去括号注释、全部标点与空白、末尾角色词（著/主编/译等）。"""
+        text = str(value or "").strip().lower()
+        if not text:
+            return ""
+        # 「张三(著)」「[英] 罗琳」这类括号注释不参与比较
+        text = re.sub(r"[\(（\[【][^\)）\]】]{0,20}[\)）\]】]", "", text)
+        text = re.sub(r"[\s·•．.\-_—–,，、&＆/\\:：;；'\"“”‘’]+", "", text)
+        stripped = re.sub(r"(作者|主编|编著|译者|著|译)$", "", text)
+        return stripped or text
+
+    @classmethod
+    def _author_keys(cls, value) -> set:
+        """一个作者名的可比键集合。
+
+        含全名归一与「词序无关」归一两种键，兼容西文作者
+        「Rowling, J. K.」与「J. K. Rowling」这类写法差异，避免严格比较误伤。
+        """
+        raw = str(value or "").strip()
+        keys = set()
+        full = cls._norm_author(raw)
+        if full:
+            keys.add(full)
+        words = [w for w in re.split(r"[\s,，、]+", raw) if w.strip()]
+        if len(words) > 1:
+            sorted_key = cls._norm_author("".join(sorted(words, key=str.lower)))
+            if sorted_key:
+                keys.add(sorted_key)
+        return keys
+
+    @classmethod
+    def _effective_author_keys(cls, authors) -> list:
+        """过滤空/佚名/未知等占位作者后，按原顺序返回每个作者的键集合。"""
+        result = []
+        for author in authors or []:
+            keys = cls._author_keys(author)
+            if not keys:
+                continue
+            if cls._norm_author(author) in cls.UNKNOWN_AUTHOR_NAMES:
+                continue
+            result.append(keys)
+        return result
+
+    @classmethod
+    def has_effective_author(cls, authors) -> bool:
+        """作者列表是否含有效作者（非空且非佚名/未知等占位）。"""
+        return bool(cls._effective_author_keys(authors))
+
+    @classmethod
+    def authors_match(cls, expected_authors, actual_authors) -> bool:
+        """书库当前作者（expected）与外部返回作者（actual）是否指向同一作品。
+
+        - expected 无效（空/佚名/未知）→ 不强制，返回 True；
+        - expected 有效时：actual 必须含有效作者，且 expected 的主作者（第一位）
+          必须出现在 actual 中（允许 actual 只返回部分作者、或作者顺序不同）；
+        - 不做子串/模糊匹配，避免「张三」与「张三丰」这类误判。
+        """
+        expected = cls._effective_author_keys(expected_authors)
+        if not expected:
+            return True
+        actual = cls._effective_author_keys(actual_authors)
+        if not actual:
+            return False
+        primary = expected[0]
+        for keys in actual:
+            if primary & keys:
+                return True
+        return False
+
+    #: 全角字母/数字 → 半角（章节标题归一化用）
+    _FULLWIDTH_TABLE = {
+        ord(char): ord(char) - 0xFEE0
+        for char in "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ"
+    }
+    _CN_DIGITS = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
+    @classmethod
+    def _cn_num_to_int(cls, text: str):
+        """常见中文数字（千以内）转 int；无法解析返回 None。"""
+        text = str(text or "")
+        if not text:
+            return None
+        if text.isdigit():
+            return int(text)
+        units = {"十": 10, "百": 100, "千": 1000}
+        section = 0
+        number = 0
+        for char in text:
+            if char in cls._CN_DIGITS:
+                number = cls._CN_DIGITS[char]
+            elif char in units:
+                if number == 0:
+                    number = 1  # 「十五」= 10 + 5
+                section += number * units[char]
+                number = 0
+            else:
+                return None
+        return section + number
+
+    @classmethod
+    def _norm_chapter_title(cls, title) -> str:
+        """章节名归一化：全角转半角、去标点空白、章节序号里的中文数字转阿拉伯。"""
+        text = str(title or "").strip().lower().translate(cls._FULLWIDTH_TABLE)
+        text = re.sub(r"[\s\-_—–,，.。:：;；!！?？'\"“”‘’《》<>【】\[\]()（）]+", "", text)
+
+        def _replace_seq(match):
+            value = cls._cn_num_to_int(match.group(2))
+            if value is None:
+                return match.group(0)
+            return "%s%d%s" % (match.group(1), value, match.group(3))
+
+        return re.sub(r"(第)([零一二两三四五六七八九十百千\d]+)(章|节|卷|回|部|集)", _replace_seq, text)
+
+    @staticmethod
+    def _parse_catalog_chapters(catalog_text) -> list:
+        """解析书库目录（extractCatalog 写入的 markdown 列表）为有序章节名列表。"""
+        chapters = []
+        for line in str(catalog_text or "").splitlines():
+            text = line.strip()
+            if not text.startswith("-"):
+                continue
+            title = text.lstrip("-").strip()
+            if title:
+                chapters.append(title)
+        return chapters
+
+    _PRIMARY_CHAPTER_RE = re.compile(
+        r"^(?:第\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+\s{0,4}(?:章|回)"
+        r"|序章|序言|楔子|终章|后记|尾声|番外|(?:chapter|episode)\s*\d+)",
+        re.IGNORECASE,
+    )
+    _SECONDARY_CHAPTER_RE = re.compile(
+        r"^第\s{0,4}[\d〇零一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+\s{0,4}(?:节|集)"
+    )
+
+    @classmethod
+    def _chapter_titles_for_compare(cls, titles) -> list:
+        """去掉卷/部/简介等结构性标题，保留可逐项比对的真实章节。
+
+        TXT 目录常把「第一卷」放在「第1章」前，若直接取 markdown 前十行，卷名会
+        挤占章节位置并造成误拒绝。优先使用章/回；只有节/集的书再退到节/集；
+        非标准命名或章节不足时保留原列表，沿用“信息不足不阻塞”的既有策略。
+        """
+        values = [
+            str(title or "").strip().translate(cls._FULLWIDTH_TABLE)
+            for title in (titles or [])
+            if str(title or "").strip()
+        ]
+        primary = [title for title in values if cls._PRIMARY_CHAPTER_RE.match(title)]
+        if len(primary) >= 3:
+            return primary
+        secondary = [title for title in values if cls._SECONDARY_CHAPTER_RE.match(title)]
+        return secondary if len(secondary) >= 3 else values
+
+    @classmethod
+    def _chapters_consistent(cls, local_chapters, remote_chapters) -> bool:
+        """新旧数据前十章逐项（名称 + 顺序）比对。
+
+        双方都拿到 ≥3 章时才启用校验；任一方章节信息不足则不阻塞更新。
+        先排除卷/简介等非章节标题，再以较短名单为准逐项比较，全部一致才判同作。
+        """
+        local_titles = cls._chapter_titles_for_compare(local_chapters)
+        remote_titles = cls._chapter_titles_for_compare(remote_chapters)
+        local = [t for t in (cls._norm_chapter_title(x) for x in local_titles[:10]) if t]
+        remote = [t for t in (cls._norm_chapter_title(x) for x in remote_titles[:10]) if t]
+        if len(local) < 3 or len(remote) < 3:
+            return True
+        count = min(len(local), len(remote))
+        return local[:count] == remote[:count]
+
     @staticmethod
     def _guess_image_format(data: bytes) -> str:
         if data[:3] == b"\xff\xd8\xff":
@@ -499,15 +701,19 @@ class BookAIClient:
         return None
 
     @classmethod
-    def _pick_references(cls, books, title, limit=5):
+    def _pick_references(cls, books, title, limit=5, authors=None):
         """从多源搜索结果里挑和书名最相关的几条。
 
         搜索源按注册顺序返回，冷门书名（如《来临》）前面往往是一堆
         「假如明天来临」「狐狸在夜晚来临」这类同词书；百度百科的正确条目
         可能排在第 6 位。只取前 3 条会让模型看到一堆不相关的书，从而判定
         「信息不足」全部留空。
+
+        authors 有效（非佚名/未知）时追加作者维度：作者明确不符的条目直接排除，
+        作者一致的条目加权，避免把其他作者的同名作品当作参考喂给模型。
         """
         target = cls._norm_title(title)
+        strict_author = cls.has_effective_author(authors)
 
         def score(book):
             value = 0
@@ -519,11 +725,67 @@ class BookAIClient:
                     value += 60
             if "百科" in str(getattr(book, "source", "")):
                 value += 5
+            if strict_author:
+                book_authors = getattr(book, "authors", []) or []
+                if cls.has_effective_author(book_authors):
+                    if not cls.authors_match(authors, book_authors):
+                        return -1
+                    value += 80
             return value
 
         ranked = sorted(books, key=score, reverse=True)
         picked = [b for b in ranked if score(b) >= 60][:limit]
-        return picked or ranked[:3]
+        if picked:
+            return picked
+        # 兜底也不得越权：作者严格模式下被排除（score=-1）的条目不能回进参考列表
+        return [b for b in ranked if score(b) >= 0][:3]
+
+    @classmethod
+    def _references_author_conflict(cls, books, title, authors) -> bool:
+        """搜索结果是否指向「其他作者的同名作品」。
+
+        仅当本书作者有效、且书名相关的候选中带作者的条目全部与本书作者不一致时
+        返回 True——此时继续调用模型只会把他人作品的信息填进来，应在调模型前拦截。
+        候选没有作者信息、或书名完全不相关时不判定冲突（走原有信息不足流程）。
+        """
+        if not cls.has_effective_author(authors):
+            return False
+        target = cls._norm_title(title)
+        if not target:
+            return False
+        related = []
+        for book in books or []:
+            book_title = cls._norm_title(getattr(book, "title", ""))
+            if not book_title:
+                continue
+            if book_title == target or target in book_title or book_title in target:
+                related.append(book)
+        if not related:
+            return False
+        known = [b for b in related if cls.has_effective_author(getattr(b, "authors", []) or [])]
+        if not known:
+            return False
+        return not any(cls.authors_match(authors, getattr(b, "authors", []) or []) for b in known)
+
+    @classmethod
+    def _references_low_relevance(cls, books, title) -> bool:
+        """搜索有结果、但没有任何条目的书名与本书相关 → 参考全部低相关。
+
+        此时继续调模型只会把一堆无关书籍当参考烧 token，应直接转人工核对。
+        搜索完全无结果（books 为空）不算低相关——仍可由模型联网搜索补信息。
+        """
+        if not books:
+            return False
+        target = cls._norm_title(title)
+        if not target:
+            return False
+        for book in books:
+            book_title = cls._norm_title(getattr(book, "title", ""))
+            if not book_title:
+                continue
+            if book_title == target or target in book_title or book_title in target:
+                return False
+        return True
 
     @staticmethod
     def _parse_json_content(content: str):
@@ -573,6 +835,36 @@ class BookAIClient:
             parts.append("\n".join(block))
         return "\n\n".join(parts)
 
+    @staticmethod
+    def _fetch_reference_catalog(book) -> list:
+        """从信息源插件取参考作品的前 10 章目录（真实站点数据，非模型生成）。"""
+        try:
+            return list(BookSearch.get_book_catalog(book) or [])[:10]
+        except Exception as e:
+            logging.debug("[BookAI] fetch reference catalog failed: %s", e)
+            return []
+
+    def _enrich_reference_chapters(self, picked, local_chapters):
+        """为选中的参考补全远程目录，返回 [(参考, 前10章目录)]。
+
+        - 本地目录 ≥3 章：目录用于调模型前的前置校验，找到一致参考即停止请求其他源；
+        - 本地目录不足：拿到第一份真实目录即可（用于填充 info.chapters，
+          让写库前校验用上真实目录而非模型记忆）。
+        插件不支持/抓取失败时静默返回空目录，不阻塞主流程。
+        """
+        enriched = []
+        local_ready = len(local_chapters or []) >= 3
+        for ref in picked:
+            chapters = self._fetch_reference_catalog(ref)
+            enriched.append((ref, chapters))
+            if not chapters:
+                continue
+            if not local_ready:
+                break
+            if self._chapters_consistent(local_chapters, chapters):
+                break
+        return enriched
+
     def test_connection(self) -> tuple[bool, str]:
         try:
             logging.info("[BookAI] Testing connection to AI service at %s", self.client.base_url)
@@ -614,7 +906,11 @@ class BookAIClient:
         isbn: str = "",
         language: str = "",
         search_mode: str = "auto",
+        local_chapters: Optional[List[str]] = None,
     ) -> Optional[AIBookInfo]:
+        self.last_reject_reason = ""
+        self.last_reject_code = ""
+        local_chapters = self._chapter_titles_for_compare(local_chapters)[:10]
         author_str = "、".join(authors) if authors else "未知"
         lines = [f"书名：{title}", f"作者：{author_str}"]
         if isbn and self._is_valid_isbn(isbn):
@@ -630,11 +926,62 @@ class BookAIClient:
             )
 
         # 从网络搜索补充参考信息
+        picked = []
+        info_cover = None
+        ref_chapters = []
         try:
             search_isbn = isbn if (isbn and self._is_valid_isbn(isbn)) else None
             search_results = BookSearch.search_books(title=title, isbn=search_isbn)
             if search_results:
-                picked = self._pick_references(search_results, title)
+                # 参考全部低相关（书名无一相关）：垃圾参考只会误导模型，直接转人工
+                if self._references_low_relevance(search_results, title):
+                    self.last_reject_code = self.REJECT_LOW_RELEVANCE
+                    self.last_reject_reason = _(
+                        "搜索参考与本书书名均不相关，已取消 AI 更新，请人工核对"
+                    )
+                    logging.warning(
+                        "[BookAI] Reject '%s' before model call: %s", title, self.last_reject_reason
+                    )
+                    return None
+                # 作者有效时先做冲突预检：同名作品作者全部不符 → 不调模型直接拒绝，
+                # 既防止把他人作品的信息写进本书，也省下这次 AI 调用的 token。
+                if self._references_author_conflict(search_results, title, authors):
+                    self.last_reject_code = self.REJECT_AUTHOR_CONFLICT
+                    self.last_reject_reason = _(
+                        "搜索到的同名作品作者均与本书作者不一致，已取消 AI 更新，请人工核对"
+                    )
+                    logging.warning(
+                        "[BookAI] Reject '%s' before model call: %s", title, self.last_reject_reason
+                    )
+                    return None
+                picked = self._pick_references(search_results, title, authors=authors)
+                if self.has_effective_author(authors) and not picked:
+                    self.last_reject_code = self.REJECT_NO_MATCHED_REFERENCE
+                    self.last_reject_reason = _(
+                        "参考信息中找不到与本书作者一致的作品，已取消 AI 更新，请人工核对"
+                    )
+                    logging.warning(
+                        "[BookAI] No author-matched reference for '%s', skip model call", title
+                    )
+                    return None
+                # 目录前置校验：参考作品的真实目录与本书前十章全部不一致时，
+                # 说明参考指向其他作品，不调模型直接拒绝；目录一致的参考可同时提供 chapters。
+                enriched = self._enrich_reference_chapters(picked, local_chapters)
+                ref_chapters = next((c for _, c in enriched if c), [])
+                if len(local_chapters) >= 3:
+                    with_catalog = [c for _, c in enriched if c]
+                    if with_catalog and not any(
+                        self._chapters_consistent(local_chapters, c) for c in with_catalog
+                    ):
+                        self.last_reject_code = self.REJECT_CHAPTER_MISMATCH
+                        self.last_reject_reason = _(
+                            "搜索到的作品目录与本书前十章不一致，已取消 AI 更新，请人工核对"
+                        )
+                        logging.warning(
+                            "[BookAI] Chapter mismatch for '%s': local=%s remote=%s",
+                            title, local_chapters[:3], [c[:3] for c in with_catalog],
+                        )
+                        return None
                 info_cover = self._download_cover(picked)
                 ref_text = self._format_search_results(picked)
                 logging.info(
@@ -759,6 +1106,9 @@ class BookAIClient:
                         info.authors = [str(a).strip() for a in ref.authors if str(a).strip()]
                 if info_cover and not info.cover_data:
                     info.cover_data = info_cover
+                # 信息源返回的真实目录优先于模型输出：写库前的章节比对以真实数据为准
+                if ref_chapters:
+                    info.chapters = ref_chapters[:10]
             if info is None:
                 logging.warning("[BookAI] Unexpected JSON payload for '%s'", title)
                 return None
