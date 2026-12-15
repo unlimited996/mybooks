@@ -308,8 +308,11 @@ class MetaBooks(ListHandler):
                 return set()
             raw_values = (star * 2 - 1, star * 2)
             ids = set()
+            # 历史上 ratings 表曾被外部工具改坏（id 列为 TEXT 且全 NULL），
+            # 这类脏行会把 None 传进 get_books_for_category 的 int() 造成 500；
+            # 库侧已重建官方 schema，这里对 id 做 NULL 过滤兜底防御。
             rows = self.calibre_db_cache.backend.conn.get(
-                "SELECT id FROM ratings WHERE rating IN (?, ?)", raw_values
+                "SELECT id FROM ratings WHERE rating IN (?, ?) AND id IS NOT NULL", raw_values
             )
             for row in rows:
                 ids |= set(self.calibre_db.get_books_for_category("rating", row[0]))
