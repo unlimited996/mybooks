@@ -266,6 +266,11 @@ class AIFillInfoService(AsyncService):
         明确指向其他作品、或明显短于已有的完整原简介。
         """
         text = str(summary or "").strip()
+        # 源站简介常被截断且以省略号结尾（豆瓣 API 等）：剥掉尾部截断标记后
+        # 内容仍达到最短简介门槛时按排版清理保留，避免整段简介被弃用
+        stripped = re.sub(r"(?:…+|\.{3,})\s*$", "", text).strip()
+        if stripped != text and len(cls._plain_text(stripped)) >= SUMMARY_MIN_CHARS:
+            text = stripped
         plain = cls._plain_text(text)
         if not plain:
             return False, _("简介为空")

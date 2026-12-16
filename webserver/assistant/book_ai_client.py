@@ -477,8 +477,47 @@ class BookAIClient:
     @staticmethod
     def _norm_title(value) -> str:
         text = str(value or "").lower()
-        text = re.sub(r"[\s\[\](){}<>《》【】（）:：,，.。!！?？'\"“”‘’_\-—/\\|]+", "", text)
+        text = re.sub(r"[\s\[\](){}<>《》【】（）：：,，.。!！?？'\"“”‘’_\-—/\\|]+", "", text)
         return text
+
+    #: 末尾 1-3 位阿拉伯数字（可带 - _ · ． . 与空格分隔符）视为分册号，
+    #: 剥离得「基础书名」：大漠苍狼2 -> 大漠苍狼。年份（如 2035）、乱码尾号
+    #: （乱风1v1）、区间尾号（…01-90）由守卫排除：基础名 ≥2 字符且不含任何数字。
+    _TRAILING_VOL_RE = re.compile(r"^(.+?)[\s\-_·．.]*(\d{1,3})$")
+
+    @classmethod
+    def _base_title(cls, title) -> str:
+        """分册书名剥离末尾分册数字后的基础书名；不适用时返回空串。"""
+        text = str(title or "").strip().translate(cls._FULLWIDTH_TABLE)
+        if not text or text.isdigit():
+            return ""
+        m = cls._TRAILING_VOL_RE.match(text)
+        if not m:
+            return ""
+        base = m.group(1).strip()
+        if len(base) < 2 or any(ch.isdigit() for ch in base):
+            return ""
+        return base if len(re.sub(r"\W", "", base, flags=re.U)) >= 2 else ""
+
+    @classmethod
+    def _title_related(cls, book_title, target, base="") -> bool:
+        """书名相关性：完整书名等值/互含，或（分册场景）基础书名等值/互含。"""
+        book_title_norm = cls._norm_title(book_title)
+        if not book_title_norm:
+            return False
+        if book_title_norm == target or (
+            target and (target in book_title_norm or book_title_norm in target)
+        ):
+            return True
+        if base:
+            base_norm = cls._norm_title(base)
+            if base_norm and (
+                book_title_norm == base_norm
+                or base_norm in book_title_norm
+                or book_title_norm in base_norm
+            ):
+                return True
+        return False
 
     #: 视为「无作者」的占位名（比较前已做小写/去标点归一）
     UNKNOWN_AUTHOR_NAMES = {
@@ -701,7 +740,7 @@ class BookAIClient:
         return None
 
     @classmethod
-    def _pick_references(cls, books, title, limit=5, authors=None):
+    def _pick_references(cls, books, title, limit=5, authors=None, base=""):
         """从多源搜索结果里挑和书名最相关的几条。
 
         搜索源按注册顺序返回，冷门书名（如《来临》）前面往往是一堆
@@ -711,8 +750,11 @@ class BookAIClient:
 
         authors 有效（非佚名/未知）时追加作者维度：作者明确不符的条目直接排除，
         作者一致的条目加权，避免把其他作者的同名作品当作参考喂给模型。
+        base 为分册书名（如《大漠苍狼2》）剥离末尾数字的基础书名，
+        与基础书名等值/互含的候选也计入相关（基础等值 85、基础互含 55）。
         """
         target = cls._norm_title(title)
+        base_norm = cls._norm_title(base) if base else ""
         strict_author = cls.has_effective_author(authors)
 
         def score(book):
@@ -721,8 +763,12 @@ class BookAIClient:
             if book_title and target:
                 if book_title == target:
                     value += 100
+                elif base_norm and book_title == base_norm:
+                    value += 85
                 elif target in book_title or book_title in target:
                     value += 60
+                elif base_norm and (base_norm in book_title or book_title in base_norm):
+                    value += 55
             if "百科" in str(getattr(book, "source", "")):
                 value += 5
             if strict_author:
@@ -737,11 +783,11 @@ class BookAIClient:
         picked = [b for b in ranked if score(b) >= 60][:limit]
         if picked:
             return picked
-        # 兜底也不得越权：作者严格模式下被排除（score=-1）的条目不能回进参考列表
+        # 兑底也不得越权：作者严格模式下被排除（score=-1）的条目不能回进参考列表
         return [b for b in ranked if score(b) >= 0][:3]
 
     @classmethod
-    def _references_author_conflict(cls, books, title, authors) -> bool:
+    def _references_author_conflict(cls, books, title, authors, base="") -> bool:
         """搜索结果是否指向「其他作者的同名作品」。
 
         仅当本书作者有效、且书名相关的候选中带作者的条目全部与本书作者不一致时
@@ -755,10 +801,7 @@ class BookAIClient:
             return False
         related = []
         for book in books or []:
-            book_title = cls._norm_title(getattr(book, "title", ""))
-            if not book_title:
-                continue
-            if book_title == target or target in book_title or book_title in target:
+            if cls._title_related(getattr(book, "title", ""), target, base):
                 related.append(book)
         if not related:
             return False
@@ -768,11 +811,12 @@ class BookAIClient:
         return not any(cls.authors_match(authors, getattr(b, "authors", []) or []) for b in known)
 
     @classmethod
-    def _references_low_relevance(cls, books, title) -> bool:
+    def _references_low_relevance(cls, books, title, base="") -> bool:
         """搜索有结果、但没有任何条目的书名与本书相关 → 参考全部低相关。
 
         此时继续调模型只会把一堆无关书籍当参考烧 token，应直接转人工核对。
         搜索完全无结果（books 为空）不算低相关——仍可由模型联网搜索补信息。
+        分册书名（如《大漠苍狼2》）传入 base 后，与基础书名相关的候选也计入。
         """
         if not books:
             return False
@@ -780,10 +824,7 @@ class BookAIClient:
         if not target:
             return False
         for book in books:
-            book_title = cls._norm_title(getattr(book, "title", ""))
-            if not book_title:
-                continue
-            if book_title == target or target in book_title or book_title in target:
+            if cls._title_related(getattr(book, "title", ""), target, base):
                 return False
         return True
 
@@ -931,10 +972,24 @@ class BookAIClient:
         ref_chapters = []
         try:
             search_isbn = isbn if (isbn and self._is_valid_isbn(isbn)) else None
-            search_results = BookSearch.search_books(title=title, isbn=search_isbn)
+            search_results = BookSearch.search_books(title=title, isbn=search_isbn) or []
+            base_title = self._base_title(title)
+            # 分册书名（如《大漠苍狼2》）：完整书名无结果或不相关时，
+            # 用剥离末尾数字的基础书名补搜一次并合并，给系列书一个匹配机会
+            if base_title and (
+                not search_results
+                or self._references_low_relevance(search_results, title, base_title)
+            ):
+                extra = BookSearch.search_books(title=base_title, isbn=None) or []
+                if extra:
+                    search_results = list(search_results) + list(extra)
+                    logging.info(
+                        "[BookAI] Base-title retry for '%s' (base='%s') got %d more result(s)",
+                        title, base_title, len(extra),
+                    )
             if search_results:
-                # 参考全部低相关（书名无一相关）：垃圾参考只会误导模型，直接转人工
-                if self._references_low_relevance(search_results, title):
+                # 参考全部低相关（书名无一相关，含基础书名维度）：垃圾参考只会误导模型，直接转人工
+                if self._references_low_relevance(search_results, title, base_title):
                     self.last_reject_code = self.REJECT_LOW_RELEVANCE
                     self.last_reject_reason = _(
                         "搜索参考与本书书名均不相关，已取消 AI 更新，请人工核对"
@@ -945,7 +1000,7 @@ class BookAIClient:
                     return None
                 # 作者有效时先做冲突预检：同名作品作者全部不符 → 不调模型直接拒绝，
                 # 既防止把他人作品的信息写进本书，也省下这次 AI 调用的 token。
-                if self._references_author_conflict(search_results, title, authors):
+                if self._references_author_conflict(search_results, title, authors, base_title):
                     self.last_reject_code = self.REJECT_AUTHOR_CONFLICT
                     self.last_reject_reason = _(
                         "搜索到的同名作品作者均与本书作者不一致，已取消 AI 更新，请人工核对"
@@ -954,7 +1009,7 @@ class BookAIClient:
                         "[BookAI] Reject '%s' before model call: %s", title, self.last_reject_reason
                     )
                     return None
-                picked = self._pick_references(search_results, title, authors=authors)
+                picked = self._pick_references(search_results, title, authors=authors, base=base_title)
                 if self.has_effective_author(authors) and not picked:
                     self.last_reject_code = self.REJECT_NO_MATCHED_REFERENCE
                     self.last_reject_reason = _(
