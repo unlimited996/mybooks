@@ -123,7 +123,15 @@ class Page(object):
                 continue
             break
         if not url:
+            # 新版移动端词条卡布局：配图为 <img class="index_imageItem__xxxx" src=...>，
+            # 旧 summary-img 选择器在新版页面取不到图（2026-12 实测）
             normal_type = False
+            for img in self.soup.find_all("img", class_=re.compile(r"^index_imageItem__")):
+                src = img.attrs.get("src", "")
+                if src:
+                    url = src
+                    break
+        if not url:
             # 查找页面的meta如下信息，获取图片url
             # <meta property="og:image" content="https://xxx" />
             og_images = self.soup.find_all("meta", property="og:image")
