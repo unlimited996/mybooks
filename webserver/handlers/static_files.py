@@ -738,7 +738,10 @@ class AuthorAvatarUploadHandler(BaseHandler):
 
 class SpaStaticHandler(web.StaticFileHandler):
     def set_extra_headers(self, path):
-        if path.startswith("_nuxt/"):
+        # Windows 下 path 可能带反斜杠（_nuxt\xxx.js），统一成正斜杠再判断，
+        # 否则 hash 化的 chunk 会落到下面的 no-cache 分支，白白丢掉长缓存。
+        normalized = path.replace("\\", "/")
+        if normalized.startswith("_nuxt/"):
             self.set_header("Cache-Control", "public, max-age=31536000, immutable")
         else:
             # 带内容哈希的 _nuxt 资源可以长缓存；SPA HTML（含各路由 index.html）和
