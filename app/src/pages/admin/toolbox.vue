@@ -1,53 +1,57 @@
 <template>
-  <v-container fluid class="pa-4">
+  <v-container fluid class="toolbox-page pa-4">
     <v-row class="mb-3" align="center">
       <v-col>
-        <span class="text-h5 font-weight-bold">{{ $t('toolbox.pageTitle') }}</span>
-        <div class="text-caption mt-1">{{ $t('toolbox.pageSubtitle') }}</div>
+        <span class="text-h5 font-weight-bold">{{
+          $t("toolbox.pageTitle")
+        }}</span>
+        <div class="text-caption mt-1">{{ $t("toolbox.pageSubtitle") }}</div>
       </v-col>
       <v-col cols="auto">
-        <v-btn text @click="fetchAll" :loading="loading">
-          <v-icon left>mdi-refresh</v-icon>{{ $t('toolbox.refresh') }}
+        <v-btn variant="text" @click="fetchAll" :loading="loading">
+          <v-icon start>mdi-refresh</v-icon>{{ $t("toolbox.refresh") }}
         </v-btn>
         <v-btn v-if="devMode" color="primary" @click="installDialog = true">
-          <v-icon left>mdi-upload</v-icon>{{ $t('toolbox.installFromZip') }}
+          <v-icon start>mdi-upload</v-icon>{{ $t("toolbox.installFromZip") }}
         </v-btn>
       </v-col>
     </v-row>
 
-    <v-alert v-if="error" type="error" dense class="mb-4">{{ error }}</v-alert>
+    <v-alert v-if="error" type="error" density="compact" class="mb-4">{{
+      error
+    }}</v-alert>
 
     <v-row v-if="loading" justify="center" class="py-10">
       <v-progress-circular indeterminate color="primary" size="48" />
     </v-row>
 
     <v-row v-else-if="visibleTools.length === 0" justify="center" class="py-10">
-      <v-col cols="auto" class="text-center grey--text">{{ $t('toolbox.noTools') }}</v-col>
+      <v-col cols="auto" class="text-center text-medium-emphasis">{{
+        $t("toolbox.noTools")
+      }}</v-col>
     </v-row>
 
     <v-row v-else>
-      <v-col
-        v-for="tool in sortedTools"
-        :key="tool.id"
-        cols="12"
-        md="4"
-      >
+      <v-col v-for="tool in sortedTools" :key="tool.id" cols="12" md="4">
         <v-card
           class="tool-card pa-2 d-flex flex-column"
+          :class="{ 'tool-card--error': tool.status === 'error' }"
           rounded="xl"
-          outlined
+          variant="outlined"
           @click="goToTool(tool)"
-          style="cursor: pointer; border: 2px solid #90CAF9; height: 100%; position: relative;"
         >
           <v-btn
             icon
-            small
+            size="small"
             class="pin-badge"
             :title="$t(isPinned(tool) ? 'toolbox.unpin' : 'toolbox.pin')"
             @click.stop="togglePin(tool)"
+            variant="text"
           >
-            <v-icon :color="isPinned(tool) ? 'primary' : 'grey'">
-              {{ isPinned(tool) ? 'mdi-pin-outline' : 'mdi-pin-off-outline' }}
+            <v-icon
+              :class="isPinned(tool) ? 'text-primary' : 'text-medium-emphasis'"
+            >
+              {{ isPinned(tool) ? "mdi-pin-outline" : "mdi-pin-off-outline" }}
             </v-icon>
           </v-btn>
           <v-card-text class="d-flex flex-column flex-grow-1">
@@ -56,6 +60,7 @@
                 <v-img
                   :src="`/get/tool/${tool.id}/icon`"
                   :alt="tool.name"
+                  cover
                 >
                   <template #error>
                     <v-icon size="36" color="primary">mdi-tools</v-icon>
@@ -63,54 +68,118 @@
                 </v-img>
               </v-avatar>
               <div class="flex-grow-1">
-                <div class="text-subtitle-1 font-weight-bold">{{ tool.name }}</div>
-                <div class="d-flex align-center flex-wrap" style="gap: 4px;">
-                  <v-chip x-small color="primary" outlined class="mt-1">v{{ tool.revision }}</v-chip>
-                  <v-chip x-small outlined class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
-                  <v-chip v-if="tool.type !== 'builtin'" x-small outlined class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
-                  <v-chip v-if="tool.status === 'disabled'" x-small color="grey" text-color="white" class="mt-1">
-                    {{ $t('toolbox.status.disabled') }}
+                <div class="text-subtitle-1 font-weight-bold">
+                  {{ tool.name }}
+                </div>
+                <div class="d-flex align-center flex-wrap tool-chips">
+                  <v-chip
+                    size="x-small"
+                    color="primary"
+                    variant="outlined"
+                    class="mt-1"
+                    >v{{ tool.revision }}</v-chip
+                  >
+                  <v-chip size="x-small" variant="outlined" class="mt-1">{{
+                    $t(`toolbox.type.${tool.type}`)
+                  }}</v-chip>
+                  <v-chip
+                    v-if="tool.type !== 'builtin'"
+                    size="x-small"
+                    variant="outlined"
+                    class="mt-1"
+                    >{{ $t(`toolbox.source.${tool.source}`) }}</v-chip
+                  >
+                  <v-chip
+                    v-if="tool.status === 'disabled'"
+                    size="x-small"
+                    class="mt-1 tool-disabled-chip"
+                  >
+                    {{ $t("toolbox.status.disabled") }}
                   </v-chip>
-                  <v-chip v-if="tool.pending_restart" x-small color="warning" text-color="white" class="mt-1">
-                    {{ $t('toolbox.pendingRestart') }}
+                  <v-chip
+                    v-if="tool.status === 'error'"
+                    size="x-small"
+                    color="error"
+                    class="mt-1 text-white"
+                  >
+                    {{ $t("toolbox.status.error") }}
+                  </v-chip>
+                  <v-chip
+                    v-if="tool.pending_restart"
+                    size="x-small"
+                    color="warning"
+                    class="mt-1 text-white"
+                  >
+                    {{ $t("toolbox.pendingRestart") }}
                   </v-chip>
                 </div>
               </div>
             </div>
-            <div class="tool-desc text-body-2 grey--text text--darken-1 mb-3">
+            <div class="tool-desc text-body-2 text-medium-emphasis mb-3">
               {{ tool.description }}
             </div>
-            <div class="d-flex justify-space-between align-center text-caption grey--text mt-auto mb-2">
-              <span><v-icon x-small>mdi-account-outline</v-icon> {{ tool.author }}</span>
-              <span v-if="tool.publish_date"><v-icon x-small>mdi-calendar-outline</v-icon> {{ tool.publish_date }}</span>
+            <div
+              v-if="tool.status === 'error'"
+              class="d-flex align-center justify-space-between mb-3"
+            >
+              <span class="text-caption text-error">{{
+                $t("toolbox.loadError")
+              }}</span>
+              <v-btn
+                size="x-small"
+                variant="text"
+                color="error"
+                @click.stop="openErrorDialog(tool)"
+              >
+                {{ $t("toolbox.viewError") }}
+              </v-btn>
+            </div>
+            <div
+              class="d-flex justify-space-between align-center text-caption text-medium-emphasis mt-auto mb-2"
+            >
+              <span
+                ><v-icon size="x-small">mdi-account-outline</v-icon>
+                {{ tool.author }}</span
+              >
+              <span v-if="tool.publish_date"
+                ><v-icon size="x-small">mdi-calendar-outline</v-icon>
+                {{ tool.publish_date }}</span
+              >
             </div>
 
             <v-divider class="mb-2" />
-            <div class="d-flex align-center" style="gap: 4px;" @click.stop>
+            <div class="d-flex align-center tool-chips" @click.stop>
               <v-switch
-                v-if="tool.type === 'tool'"
-                :input-value="tool.status === 'enabled'"
-                dense
+                v-if="tool.type === 'tool' && tool.status !== 'error'"
+                :model-value="tool.status === 'enabled'"
+                density="compact"
                 hide-details
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"
-                @change="toggleEnabled(tool)"
+                @update:model-value="toggleEnabled(tool)"
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>
-              <v-btn v-if="devMode && tool.source === 'dev'" x-small text @click="openUpdateDialog(tool)">
-                <v-icon x-small left>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
+              <v-btn
+                v-if="devMode && tool.source === 'dev'"
+                size="x-small"
+                variant="text"
+                @click="openUpdateDialog(tool)"
+              >
+                <v-icon size="x-small" start>mdi-file-upload-outline</v-icon
+                >{{ $t("toolbox.update") }}
               </v-btn>
               <v-btn
                 v-if="tool.type === 'tool'"
-                x-small
-                text
+                size="x-small"
+                variant="text"
                 color="error"
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"
                 @click="confirmUninstall(tool)"
               >
-                <v-icon x-small left>mdi-delete-outline</v-icon>{{ $t('toolbox.uninstall') }}
+                <v-icon size="x-small" start>mdi-delete-outline</v-icon
+                >{{ $t("toolbox.uninstall") }}
               </v-btn>
             </div>
           </v-card-text>
@@ -118,80 +187,116 @@
       </v-col>
     </v-row>
 
-    <!-- 工具商店：ENABLE_TOOLBOX_STORE=False 时后端 store_enabled 恒为 false，整块不展示。
+    <!-- 工具商店：始终展示（开关已移除）。
          商店索引单独异步加载，不阻塞上面的工具列表渲染。 -->
-    <template v-if="storeEnabled">
-      <v-row class="mt-6 mb-2" align="center">
-        <v-col>
-          <span class="text-h6 font-weight-bold">{{ $t('toolbox.storeTitle') }}</span>
-          <v-btn icon small class="ml-1" :title="$t('toolbox.storeRefresh')" :loading="storeLoading" @click="fetchStore(true)">
-            <v-icon small>mdi-refresh</v-icon>
-          </v-btn>
-          <div class="text-caption mt-1 store-subtitle" v-html="$t('toolbox.storeSubtitle')"></div>
-        </v-col>
-      </v-row>
-      <v-row v-if="storeLoading" justify="center" class="py-6">
-        <v-progress-circular indeterminate color="primary" size="32" />
-      </v-row>
-      <v-row v-else-if="storeTools.length === 0" justify="center" class="py-6">
-        <v-col cols="auto" class="text-center grey--text">{{ $t('toolbox.storeEmpty') }}</v-col>
-      </v-row>
-      <v-row v-else>
-        <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
-          <v-card class="pa-2 fill-height" rounded="xl" outlined style="position: relative;">
-            <v-icon
-              v-if="entry.favorite"
-              class="store-favorite-badge"
-              color="amber darken-2"
-              :title="$t('toolbox.storeFavorite')"
-            >
-              mdi-star
-            </v-icon>
-            <v-card-text>
-              <div class="d-flex align-center mb-2">
-                <v-avatar size="32" class="mr-2" rounded>
-                  <v-img :src="entry.icon_url" :alt="entry.name">
-                    <template v-slot:placeholder>
-                      <v-icon>mdi-toolbox-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-avatar>
-                <div class="text-subtitle-1 font-weight-bold">{{ entry.name }}</div>
+    <v-row class="mt-6 mb-2" align="center">
+      <v-col>
+        <span class="text-h6 font-weight-bold">{{
+          $t("toolbox.storeTitle")
+        }}</span>
+        <v-btn
+          icon
+          size="small"
+          class="ml-1"
+          :title="$t('toolbox.storeRefresh')"
+          :loading="storeLoading"
+          @click="fetchStore(true)"
+          variant="text"
+        >
+          <v-icon size="small">mdi-refresh</v-icon>
+        </v-btn>
+        <div
+          class="text-caption mt-1 store-subtitle"
+          v-html="$t('toolbox.storeSubtitle')"
+        ></div>
+      </v-col>
+    </v-row>
+    <v-row v-if="storeLoading" justify="center" class="py-6">
+      <v-progress-circular indeterminate color="primary" size="32" />
+    </v-row>
+    <v-row v-else-if="storeTools.length === 0" justify="center" class="py-6">
+      <v-col cols="auto" class="text-center text-medium-emphasis">{{
+        $t("toolbox.storeEmpty")
+      }}</v-col>
+    </v-row>
+    <v-row v-else>
+      <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
+        <v-card
+          class="store-card pa-2 fill-height"
+          rounded="xl"
+          variant="outlined"
+        >
+          <v-icon
+            v-if="entry.favorite"
+            class="store-favorite-badge"
+            color="amber-darken-2"
+            :title="$t('toolbox.storeFavorite')"
+          >
+            mdi-star
+          </v-icon>
+          <v-card-text>
+            <div class="d-flex align-center mb-2">
+              <v-avatar size="32" class="mr-2" rounded>
+                <v-img :src="entry.icon_url" :alt="entry.name" cover>
+                  <template v-slot:placeholder>
+                    <v-icon>mdi-toolbox-outline</v-icon>
+                  </template>
+                </v-img>
+              </v-avatar>
+              <div class="text-subtitle-1 font-weight-bold">
+                {{ entry.name }}
               </div>
-              <div class="tool-desc text-body-2 grey--text text--darken-1 mb-2">{{ entry.description }}</div>
-              <div class="d-flex align-center justify-space-between">
-                <div class="d-flex align-center">
-                  <v-btn
-                    v-if="entry.repo_url"
-                    icon
-                    x-small
-                    class="ml-1"
-                    :href="entry.repo_url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <v-icon small>mdi-link</v-icon>
-                  </v-btn>
-                  <span v-if="entry.author" class="text-caption grey--text mr-2">
-                    <v-icon x-small>mdi-account-outline</v-icon> {{ entry.author }}
-                  </span>
-                  <v-chip x-small outlined>v{{ entry.latest_revision }}</v-chip>
-                </div>
+            </div>
+            <div class="tool-desc text-body-2 text-medium-emphasis mb-2">
+              {{ entry.description }}
+            </div>
+            <div class="d-flex align-center justify-space-between">
+              <div class="d-flex align-center">
                 <v-btn
-                  x-small
-                  color="primary"
-                  :loading="busyToolId === entry.tool_id"
-                  :disabled="busyToolId === entry.tool_id || (entry.installed && entry.installed_revision === entry.latest_revision)"
-                  @click="installFromStore(entry)"
+                  v-if="entry.repo_url"
+                  icon
+                  size="x-small"
+                  class="ml-1"
+                  :href="entry.repo_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="text"
                 >
-                  {{ entry.installed ? $t('toolbox.storeUpdate') : $t('toolbox.storeInstall') }}
+                  <v-icon size="small">mdi-link</v-icon>
                 </v-btn>
+                <span
+                  v-if="entry.author"
+                  class="text-caption text-medium-emphasis mr-2"
+                >
+                  <v-icon size="x-small">mdi-account-outline</v-icon>
+                  {{ entry.author }}
+                </span>
+                <v-chip size="x-small" variant="outlined"
+                  >v{{ entry.latest_revision }}</v-chip
+                >
               </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
-      </v-row>
-    </template>
+              <v-btn
+                size="x-small"
+                color="primary"
+                :loading="busyToolId === entry.tool_id"
+                :disabled="
+                  busyToolId === entry.tool_id ||
+                  (entry.installed &&
+                    entry.installed_revision === entry.latest_revision)
+                "
+                @click="installFromStore(entry)"
+              >
+                {{
+                  entry.installed
+                    ? $t("toolbox.storeUpdate")
+                    : $t("toolbox.storeInstall")
+                }}
+              </v-btn>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
 
     <!-- 本地上传安装（开发者模式） -->
     <AppDialog
@@ -219,7 +324,9 @@
       v-model="updateDialog"
       :persistent="false"
       type="action"
-      :title="$t('toolbox.updateTool', { name: updateTarget && updateTarget.name })"
+      :title="
+        $t('toolbox.updateTool', { name: updateTarget && updateTarget.name })
+      "
       max-width="480"
       :dismiss-label="$t('toolbox.cancel')"
       :confirm-text="$t('toolbox.update')"
@@ -248,7 +355,30 @@
       :confirm-text="$t('toolbox.uninstall')"
       @confirm="doUninstall"
     >
-      {{ $t('toolbox.uninstallConfirm', { name: uninstallTarget && uninstallTarget.name }) }}
+      {{
+        $t("toolbox.uninstallConfirm", {
+          name: uninstallTarget && uninstallTarget.name,
+        })
+      }}
+    </AppDialog>
+
+    <!-- 工具加载失败详情 -->
+    <AppDialog
+      v-model="errorDialog"
+      :persistent="false"
+      type="action"
+      :title="
+        $t('toolbox.errorDialogTitle', {
+          name: errorTarget && errorTarget.name,
+        })
+      "
+      max-width="560"
+      :dismiss-label="$t('common.close')"
+      hide-footer-button
+    >
+      <div class="tool-error-detail">
+        {{ errorTarget && errorTarget.error }}
+      </div>
     </AppDialog>
 
     <!-- 安装/更新完成后：提示需要重启服务才能生效，询问是否现在重启 -->
@@ -257,7 +387,7 @@
       :persistent="false"
       type="confirm"
       :title="$t('toolbox.restartRequiredTitle')"
-      color="orange darken-4"
+      color="orange-darken-4"
       confirm-dark
       max-width="420"
       :dismiss-label="$t('toolbox.restartLater')"
@@ -265,12 +395,13 @@
       :confirm-loading="restarting"
       @confirm="doRestartServer"
     >
-      {{ $t('toolbox.restartRequiredMessage') }}
+      {{ $t("toolbox.restartRequiredMessage") }}
     </AppDialog>
   </v-container>
 </template>
 
 <script>
+import { useHead } from "#app";
 const PINNED_TOOLS_KEY = "toolbox_pinned_tools";
 
 export default {
@@ -279,7 +410,6 @@ export default {
     loading: false,
     error: null,
     devMode: false,
-    storeEnabled: false,
     storeTools: [],
     storeLoading: false,
     busyToolId: null,
@@ -294,12 +424,15 @@ export default {
     uninstallTarget: null,
     restartDialog: false,
     restarting: false,
+    errorDialog: false,
+    errorTarget: null,
     pinnedIds: [],
   }),
   computed: {
     // 有声书模块关掉时，Mimo-TTS 这个「生成有声书」的工具也一并收起
     audioModuleOn() {
-      const mods = (this.$store.state.sys && this.$store.state.sys.modules) || {};
+      const mods =
+        (this.$store.state.sys && this.$store.state.sys.modules) || {};
       return mods.audio !== false;
     },
     visibleTools() {
@@ -315,10 +448,10 @@ export default {
       return [...pinnedTools, ...restTools];
     },
   },
-  head() {
-    return { title: this.$t('toolbox.pageTitle') };
-  },
   created() {
+    useHead(() => {
+      return { title: this.$t("toolbox.pageTitle") };
+    });
     this.$store.commit("navbar", true);
   },
   mounted() {
@@ -365,7 +498,12 @@ export default {
       }
       this.savePinned();
     },
+    openErrorDialog(tool) {
+      this.errorTarget = tool;
+      this.errorDialog = true;
+    },
     goToTool(tool) {
+      if (tool.status === "error") return;
       const toolPage = tool.page || tool.id;
       // 统一走 /toolbox/{page}：内置工具（source==='bundled'）有自己构建期就存在的静态页面，
       // Nuxt 按"静态路由优先于动态路由"自动匹配到它；没有静态页面的工具（外部工具，或被
@@ -389,7 +527,6 @@ export default {
         }
         this.tools = listRsp.tools || [];
         this.devMode = !!listRsp.dev_mode;
-        this.storeEnabled = !!listRsp.store_enabled;
         this.cleanPinned();
       } catch (e) {
         this.error = String(e);
@@ -400,8 +537,11 @@ export default {
     async fetchStore(refresh = false) {
       this.storeLoading = true;
       try {
-        const storeRsp = await this.$backend(refresh ? "/toolbox/store/index?refresh=1" : "/toolbox/store/index");
-        this.storeTools = (storeRsp && storeRsp.err === "ok" && storeRsp.tools) || [];
+        const storeRsp = await this.$backend(
+          refresh ? "/toolbox/store/index?refresh=1" : "/toolbox/store/index",
+        );
+        this.storeTools =
+          (storeRsp && storeRsp.err === "ok" && storeRsp.tools) || [];
       } catch (e) {
         // 商店索引是锦上添花的区块，加载失败不影响上面的工具列表，静默忽略即可。
       } finally {
@@ -410,17 +550,19 @@ export default {
     },
     async toggleEnabled(tool) {
       this.busyToolId = tool.id;
-      const action = tool.status === 'enabled' ? 'disable' : 'enable';
+      const action = tool.status === "enabled" ? "disable" : "enable";
       try {
-        const rsp = await this.$backend(`/toolbox/${tool.id}/${action}`, { method: 'POST' });
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg || rsp.err);
+        const rsp = await this.$backend(`/toolbox/${tool.id}/${action}`, {
+          method: "POST",
+        });
+        if (rsp.err !== "ok") {
+          this.$alert("error", rsp.msg || rsp.err);
           return;
         }
-        this.$alert('success', rsp.msg);
+        this.$alert("success", rsp.msg);
         await this.fetchAll();
       } catch (e) {
-        this.$alert('error', String(e));
+        this.$alert("error", String(e));
       } finally {
         this.busyToolId = null;
       }
@@ -435,15 +577,17 @@ export default {
       if (!tool) return;
       this.busyToolId = tool.id;
       try {
-        const rsp = await this.$backend(`/toolbox/${tool.id}`, { method: 'DELETE' });
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg || rsp.err);
+        const rsp = await this.$backend(`/toolbox/${tool.id}`, {
+          method: "DELETE",
+        });
+        if (rsp.err !== "ok") {
+          this.$alert("error", rsp.msg || rsp.err);
           return;
         }
-        this.$alert('success', rsp.msg);
+        this.$alert("success", rsp.msg);
         await this.fetchAll();
       } catch (e) {
-        this.$alert('error', String(e));
+        this.$alert("error", String(e));
       } finally {
         this.busyToolId = null;
       }
@@ -453,11 +597,14 @@ export default {
       this.installing = true;
       try {
         const formData = new FormData();
-        formData.append('file', this.installFile);
-        const response = await fetch('/api/toolbox/install/upload', { method: 'POST', body: formData });
+        formData.append("file", this.installFile);
+        const response = await fetch("/api/toolbox/install/upload", {
+          method: "POST",
+          body: formData,
+        });
         const rsp = await response.json();
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg || rsp.err);
+        if (rsp.err !== "ok") {
+          this.$alert("error", rsp.msg || rsp.err);
           return;
         }
         this.installDialog = false;
@@ -465,7 +612,7 @@ export default {
         await this.fetchAll();
         this.restartDialog = true;
       } catch (e) {
-        this.$alert('error', String(e));
+        this.$alert("error", String(e));
       } finally {
         this.installing = false;
       }
@@ -480,11 +627,14 @@ export default {
       this.updating = true;
       try {
         const formData = new FormData();
-        formData.append('file', this.updateFile);
-        const response = await fetch(`/api/toolbox/${this.updateTarget.id}/update/upload`, { method: 'POST', body: formData });
+        formData.append("file", this.updateFile);
+        const response = await fetch(
+          `/api/toolbox/${this.updateTarget.id}/update/upload`,
+          { method: "POST", body: formData },
+        );
         const rsp = await response.json();
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg || rsp.err);
+        if (rsp.err !== "ok") {
+          this.$alert("error", rsp.msg || rsp.err);
           return;
         }
         this.updateDialog = false;
@@ -492,7 +642,7 @@ export default {
         await this.fetchAll();
         this.restartDialog = true;
       } catch (e) {
-        this.$alert('error', String(e));
+        this.$alert("error", String(e));
       } finally {
         this.updating = false;
       }
@@ -500,15 +650,17 @@ export default {
     async installFromStore(entry) {
       this.busyToolId = entry.tool_id;
       try {
-        const rsp = await this.$backend(`/toolbox/${entry.tool_id}/install`, { method: 'POST' });
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg || rsp.err);
+        const rsp = await this.$backend(`/toolbox/${entry.tool_id}/install`, {
+          method: "POST",
+        });
+        if (rsp.err !== "ok") {
+          this.$alert("error", rsp.msg || rsp.err);
           return;
         }
         await this.fetchAll();
         this.restartDialog = true;
       } catch (e) {
-        this.$alert('error', String(e));
+        this.$alert("error", String(e));
       } finally {
         this.busyToolId = null;
       }
@@ -516,15 +668,15 @@ export default {
     async doRestartServer() {
       this.restarting = true;
       try {
-        const rsp = await this.$backend('/admin/restart', { method: 'POST' });
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg || rsp.err);
+        const rsp = await this.$backend("/admin/restart", { method: "POST" });
+        if (rsp.err !== "ok") {
+          this.$alert("error", rsp.msg || rsp.err);
           return;
         }
-        this.$alert('success', rsp.msg);
+        this.$alert("success", rsp.msg);
         this.restartDialog = false;
       } catch (e) {
-        this.$alert('error', String(e));
+        this.$alert("error", String(e));
       } finally {
         this.restarting = false;
       }
@@ -535,10 +687,45 @@ export default {
 
 <style scoped>
 .tool-card {
-  transition: box-shadow 0.2s, transform 0.2s;
+  position: relative;
+  height: 100%;
+  cursor: pointer;
+  border-color: color-mix(
+    in srgb,
+    var(--at-color-primary) 45%,
+    transparent
+  ) !important;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
 }
-.tool-card:hover {
+.tool-card--error {
+  cursor: default;
+  border-color: color-mix(
+    in srgb,
+    var(--at-color-danger) 45%,
+    transparent
+  ) !important;
+}
+.toolbox-page .v-card.tool-card:hover {
   box-shadow: 0 6px 20px rgba(144, 202, 249, 0.45) !important;
+  transform: translateY(-2px);
+}
+.tool-chips {
+  gap: 4px;
+}
+.tool-disabled-chip {
+  background-color: var(--at-bg-subtle-strong);
+  color: var(--at-text-secondary);
+}
+.store-card {
+  position: relative;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.toolbox-page .v-card.store-card:hover {
+  box-shadow: 0 6px 20px rgba(224, 49, 49, 0.45) !important;
   transform: translateY(-2px);
 }
 /* 商店卡片右上角的精选星标 */
@@ -554,11 +741,19 @@ export default {
   right: 2px;
   z-index: 1;
 }
-.store-subtitle >>> a {
+.store-subtitle :deep(a) {
   text-decoration: underline;
 }
-.theme--dark .store-subtitle >>> a {
-  color: yellow
+.v-theme--dark .store-subtitle :deep(a) {
+  color: yellow;
+}
+.tool-error-detail {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: monospace;
+  font-size: 13px;
+  max-height: 50vh;
+  overflow-y: auto;
 }
 /* 简介固定为 3 行高度：文字不足时占位保持一致，超出时省略号截断 */
 .tool-desc {

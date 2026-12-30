@@ -7,6 +7,7 @@ from webserver.i18n import _
 
 from webserver import loader, utils
 from webserver.base import modules as feature_modules
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.assistant.book_ai_client import AIBookInfo, BookAIClient
 from webserver.constants import CALIBRE_COLUMN_CATEGORY, CALIBRE_COLUMN_CATALOG
 from webserver.services import AsyncService
@@ -125,10 +126,10 @@ class AIFillInfoService(AsyncService):
                     lowered.add(value.lower())
             mi.tags = merged
             if info.summary:
-                mi.comments = info.comments
+                mi.comments = sanitize_book_comments(info.comments)
             elif info.author_intro and not (mi.comments or "").strip():
                 # 只有作者简介时，不用它覆盖已有的原书简介
-                mi.comments = info.comments
+                mi.comments = sanitize_book_comments(info.comments)
             if info.category and allow_category:
                 mi.set(CALIBRE_COLUMN_CATEGORY, info.category)
             if info.authors:
@@ -171,6 +172,12 @@ class AIFillInfoService(AsyncService):
                 info.tags,
                 info.authors
             )
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().enqueue_book(book_id)
+            except Exception:
+                logging.exception("[book_explore_index] enqueue after ai fill failed book_id=%s", book_id)
             return True, ""
         except Exception as e:
             logging.error("[AIFill] Failed to write metadata for id=%d: %s", book_id, e)

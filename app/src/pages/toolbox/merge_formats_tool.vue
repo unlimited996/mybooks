@@ -3,11 +3,14 @@
     <!-- Page header -->
     <v-row class="mb-3" align="center">
       <v-col class="text-center">
-        <span class="text-h5 font-weight-bold">{{ $t('mergeFormats.title') }}</span>
+        <span class="text-h5 font-weight-bold">{{
+          $t("mergeFormats.title")
+        }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('mergeFormats.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon
+          >{{ $t("mergeFormats.close") }}
         </v-btn>
       </v-col>
     </v-row>
@@ -16,63 +19,82 @@
     <v-row>
       <!-- Left: source book -->
       <v-col cols="12" md="6">
-        <v-card rounded="xl" outlined class="mft-panel pa-4">
+        <v-card rounded="xl" variant="outlined" class="mft-panel pa-4">
           <div class="text-subtitle-1 font-weight-bold mb-3 mft-panel-title">
-            {{ $t('mergeFormats.sourcePanel') }}
+            {{ $t("mergeFormats.sourcePanel") }}
           </div>
           <v-text-field
             v-model="leftQuery"
             :label="$t('mergeFormats.searchPlaceholder')"
             :loading="leftLoading"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
             prepend-inner-icon="mdi-magnify"
-            append-outer-icon="mdi-magnify"
+            append-inner-icon="mdi-magnify"
             @keydown.enter.prevent="onEnterLeft"
-            @click:append-outer="searchLeft"
+            @click:append-inner="searchLeft"
             @click:clear="clearLeft"
           />
           <div class="mft-book-list">
             <div v-if="leftLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="leftBooks.length === 0 && leftSearched" class="text-center py-6 grey--text">
-              {{ $t('mergeFormats.noResults') }}
+            <div
+              v-else-if="leftBooks.length === 0 && leftSearched"
+              class="text-center py-6 text-medium-emphasis"
+            >
+              {{ $t("mergeFormats.noResults") }}
             </div>
-            <v-list v-else dense class="mft-list pa-0">
+            <v-list v-else density="compact" class="mft-list pa-0">
               <v-list-item
                 v-for="book in leftBooks"
                 :key="book.id"
-                :class="['mft-book-item', { 'mft-book-selected': leftSelected && leftSelected.id === book.id }]"
+                :class="[
+                  'mft-book-item',
+                  {
+                    'mft-book-selected':
+                      leftSelected && leftSelected.id === book.id,
+                  },
+                ]"
                 @click="selectLeft(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
-                    <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
-                  <v-list-item-title class="mft-book-title">{{ book.title }}</v-list-item-title>
-                  <v-list-item-subtitle class="mft-book-author">{{ book.authors.join(', ') }}</v-list-item-subtitle>
-                  <div class="mt-1">
-                    <v-chip
-                      v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
-                      color="primary"
-                      outlined
-                      class="mr-1"
-                    >{{ file.format }}</v-chip>
-                  </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="leftSelected && leftSelected.id === book.id">
+                <template #prepend
+                  ><v-avatar size="44" class="mr-3">
+                    <v-img :src="book.thumb" :alt="book.title" cover>
+                      <template #error>
+                        <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
+                      </template>
+                    </v-img>
+                  </v-avatar></template
+                >
+
+                <v-list-item-title class="mft-book-title">{{
+                  book.title
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="mft-book-author">{{
+                  book.authors.join(", ")
+                }}</v-list-item-subtitle>
+                <div class="mt-1">
+                  <v-chip
+                    v-for="file in book.files || []"
+                    :key="file.format"
+                    size="x-small"
+                    color="primary"
+                    variant="outlined"
+                    class="mr-1"
+                    >{{ file.format }}</v-chip
+                  >
+                </div>
+
+                <template
+                  #append
+                  v-if="leftSelected && leftSelected.id === book.id"
+                >
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -81,63 +103,82 @@
 
       <!-- Right: target book -->
       <v-col cols="12" md="6">
-        <v-card rounded="xl" outlined class="mft-panel pa-4">
+        <v-card rounded="xl" variant="outlined" class="mft-panel pa-4">
           <div class="text-subtitle-1 font-weight-bold mb-3 mft-panel-title">
-            {{ $t('mergeFormats.targetPanel') }}
+            {{ $t("mergeFormats.targetPanel") }}
           </div>
           <v-text-field
             v-model="rightQuery"
             :label="$t('mergeFormats.searchPlaceholder')"
             :loading="rightLoading"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
             prepend-inner-icon="mdi-magnify"
-            append-outer-icon="mdi-magnify"
+            append-inner-icon="mdi-magnify"
             @keydown.enter.prevent="onEnterRight"
-            @click:append-outer="searchRight"
+            @click:append-inner="searchRight"
             @click:clear="clearRight"
           />
           <div class="mft-book-list">
             <div v-if="rightLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="rightBooks.length === 0 && rightSearched" class="text-center py-6 grey--text">
-              {{ $t('mergeFormats.noResults') }}
+            <div
+              v-else-if="rightBooks.length === 0 && rightSearched"
+              class="text-center py-6 text-medium-emphasis"
+            >
+              {{ $t("mergeFormats.noResults") }}
             </div>
-            <v-list v-else dense class="mft-list pa-0">
+            <v-list v-else density="compact" class="mft-list pa-0">
               <v-list-item
                 v-for="book in rightBooks"
                 :key="book.id"
-                :class="['mft-book-item', { 'mft-book-selected': rightSelected && rightSelected.id === book.id }]"
+                :class="[
+                  'mft-book-item',
+                  {
+                    'mft-book-selected':
+                      rightSelected && rightSelected.id === book.id,
+                  },
+                ]"
                 @click="selectRight(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
-                    <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
-                  <v-list-item-title class="mft-book-title">{{ book.title }}</v-list-item-title>
-                  <v-list-item-subtitle class="mft-book-author">{{ book.authors.join(', ') }}</v-list-item-subtitle>
-                  <div class="mt-1">
-                    <v-chip
-                      v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
-                      color="success"
-                      outlined
-                      class="mr-1"
-                    >{{ file.format }}</v-chip>
-                  </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="rightSelected && rightSelected.id === book.id">
+                <template #prepend
+                  ><v-avatar size="44" class="mr-3">
+                    <v-img :src="book.thumb" :alt="book.title" cover>
+                      <template #error>
+                        <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
+                      </template>
+                    </v-img>
+                  </v-avatar></template
+                >
+
+                <v-list-item-title class="mft-book-title">{{
+                  book.title
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="mft-book-author">{{
+                  book.authors.join(", ")
+                }}</v-list-item-subtitle>
+                <div class="mt-1">
+                  <v-chip
+                    v-for="file in book.files || []"
+                    :key="file.format"
+                    size="x-small"
+                    color="success"
+                    variant="outlined"
+                    class="mr-1"
+                    >{{ file.format }}</v-chip
+                  >
+                </div>
+
+                <template
+                  #append
+                  v-if="rightSelected && rightSelected.id === book.id"
+                >
                   <v-icon color="success">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -149,18 +190,37 @@
     <v-row justify="center" class="mt-4">
       <v-col cols="12" md="8" lg="6">
         <!-- Selection summary -->
-        <v-card v-if="leftSelected || rightSelected" rounded="lg" outlined class="mft-summary pa-3 mb-3">
-          <div class="d-flex align-center flex-wrap" style="gap: 8px;">
-            <div class="mft-summary-item" :class="leftSelected ? 'mft-summary-active' : 'mft-summary-empty'">
-              <v-icon small class="mr-1">mdi-book-arrow-right-outline</v-icon>
+        <v-card
+          v-if="leftSelected || rightSelected"
+          rounded="lg"
+          variant="outlined"
+          class="mft-summary pa-3 mb-3"
+        >
+          <div class="d-flex align-center flex-wrap" style="gap: 8px">
+            <div
+              class="mft-summary-item"
+              :class="leftSelected ? 'mft-summary-active' : 'mft-summary-empty'"
+            >
+              <v-icon size="small" class="mr-1"
+                >mdi-book-arrow-right-outline</v-icon
+              >
               <span v-if="leftSelected">{{ leftSelected.title }}</span>
-              <span v-else class="grey--text">{{ $t('mergeFormats.noSourceSelected') }}</span>
+              <span v-else class="text-medium-emphasis">{{
+                $t("mergeFormats.noSourceSelected")
+              }}</span>
             </div>
             <v-icon color="primary">mdi-arrow-right</v-icon>
-            <div class="mft-summary-item" :class="rightSelected ? 'mft-summary-active' : 'mft-summary-empty'">
-              <v-icon small class="mr-1">mdi-book-check-outline</v-icon>
+            <div
+              class="mft-summary-item"
+              :class="
+                rightSelected ? 'mft-summary-active' : 'mft-summary-empty'
+              "
+            >
+              <v-icon size="small" class="mr-1">mdi-book-check-outline</v-icon>
               <span v-if="rightSelected">{{ rightSelected.title }}</span>
-              <span v-else class="grey--text">{{ $t('mergeFormats.noTargetSelected') }}</span>
+              <span v-else class="text-medium-emphasis">{{
+                $t("mergeFormats.noTargetSelected")
+              }}</span>
             </div>
           </div>
         </v-card>
@@ -170,27 +230,28 @@
           <v-alert
             v-if="resultMsg"
             :type="resultType"
-            dense
-            text
+            density="compact"
             rounded="lg"
             class="mb-3"
-          >{{ resultMsg }}</v-alert>
+            variant="text"
+            >{{ resultMsg }}</v-alert
+          >
         </transition>
 
         <v-btn
           block
-          large
+          size="large"
           color="primary"
           :disabled="!canMerge || merging"
           :loading="merging"
           @click="doMerge"
         >
-          <v-icon left>mdi-merge</v-icon>
-          {{ $t('mergeFormats.mergeBtn') }}
+          <v-icon start>mdi-merge</v-icon>
+          {{ $t("mergeFormats.mergeBtn") }}
         </v-btn>
 
-        <p class="text-caption grey--text text-center mt-3">
-          {{ $t('mergeFormats.hint') }}
+        <p class="text-caption text-medium-emphasis text-center mt-3">
+          {{ $t("mergeFormats.hint") }}
         </p>
       </v-col>
     </v-row>
@@ -200,21 +261,21 @@
 <script>
 export default {
   data: () => ({
-    leftQuery: '',
+    leftQuery: "",
     leftBooks: [],
     leftLoading: false,
     leftSearched: false,
     leftSelected: null,
 
-    rightQuery: '',
+    rightQuery: "",
     rightBooks: [],
     rightLoading: false,
     rightSearched: false,
     rightSelected: null,
 
     merging: false,
-    resultMsg: '',
-    resultType: 'success',
+    resultMsg: "",
+    resultType: "success",
   }),
   computed: {
     canMerge() {
@@ -226,7 +287,7 @@ export default {
     },
   },
   created() {
-    this.$store.commit('navbar', true);
+    this.$store.commit("navbar", true);
   },
   methods: {
     // 移动端 IME 组合输入时 Enter 仅确认候选词（isComposing），不得触发搜索；
@@ -240,14 +301,16 @@ export default {
       this.searchRight();
     },
     async searchLeft() {
-      const q = (this.leftQuery || '').trim();
+      const q = (this.leftQuery || "").trim();
       if (!q) return;
       this.leftLoading = true;
       this.leftSearched = false;
       this.leftSelected = null;
       try {
-        const rsp = await this.$backend(`/search?title=title:${encodeURIComponent(q)}`);
-        this.leftBooks = rsp.err === 'ok' ? (rsp.books || []) : [];
+        const rsp = await this.$backend(
+          `/search?title=title:${encodeURIComponent(q)}`,
+        );
+        this.leftBooks = rsp.err === "ok" ? rsp.books || [] : [];
       } catch (e) {
         this.leftBooks = [];
       } finally {
@@ -261,18 +324,21 @@ export default {
       this.leftSearched = false;
     },
     selectLeft(book) {
-      this.leftSelected = this.leftSelected && this.leftSelected.id === book.id ? null : book;
+      this.leftSelected =
+        this.leftSelected && this.leftSelected.id === book.id ? null : book;
     },
 
     async searchRight() {
-      const q = (this.rightQuery || '').trim();
+      const q = (this.rightQuery || "").trim();
       if (!q) return;
       this.rightLoading = true;
       this.rightSearched = false;
       this.rightSelected = null;
       try {
-        const rsp = await this.$backend(`/search?title=title:${encodeURIComponent(q)}`);
-        this.rightBooks = rsp.err === 'ok' ? (rsp.books || []) : [];
+        const rsp = await this.$backend(
+          `/search?title=title:${encodeURIComponent(q)}`,
+        );
+        this.rightBooks = rsp.err === "ok" ? rsp.books || [] : [];
       } catch (e) {
         this.rightBooks = [];
       } finally {
@@ -286,38 +352,39 @@ export default {
       this.rightSearched = false;
     },
     selectRight(book) {
-      this.rightSelected = this.rightSelected && this.rightSelected.id === book.id ? null : book;
+      this.rightSelected =
+        this.rightSelected && this.rightSelected.id === book.id ? null : book;
     },
 
     async doMerge() {
       if (!this.canMerge) return;
-      this.resultMsg = '';
+      this.resultMsg = "";
       this.merging = true;
       try {
-        const rsp = await this.$backend('/toolbox/merge_formats/merge', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/merge_formats/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             source_id: this.leftSelected.id,
             target_id: this.rightSelected.id,
           }),
         });
-        if (rsp.err === 'ok') {
-          this.resultMsg = rsp.msg || this.$t('mergeFormats.mergeSuccess');
-          this.resultType = 'success';
+        if (rsp.err === "ok") {
+          this.resultMsg = rsp.msg || this.$t("mergeFormats.mergeSuccess");
+          this.resultType = "success";
           // Remove the merged (source) book from both lists
           const deletedId = rsp.deleted_book_id;
-          this.leftBooks = this.leftBooks.filter(b => b.id !== deletedId);
-          this.rightBooks = this.rightBooks.filter(b => b.id !== deletedId);
+          this.leftBooks = this.leftBooks.filter((b) => b.id !== deletedId);
+          this.rightBooks = this.rightBooks.filter((b) => b.id !== deletedId);
           this.leftSelected = null;
           this.rightSelected = null;
         } else {
           this.resultMsg = rsp.msg || rsp.err;
-          this.resultType = 'error';
+          this.resultType = "error";
         }
       } catch (e) {
         this.resultMsg = String(e);
-        this.resultType = 'error';
+        this.resultType = "error";
       } finally {
         this.merging = false;
       }
@@ -329,7 +396,7 @@ export default {
 <style scoped>
 /* ── Panel ── */
 .mft-panel {
-  border: 2px solid #90CAF9;
+  border: 2px solid #90caf9;
   transition: box-shadow 0.2s;
   min-height: 380px;
   display: flex;
@@ -340,7 +407,7 @@ export default {
   color: #003153;
 }
 
-.theme--dark .mft-panel-title {
+.v-theme--dark .mft-panel-title {
   color: #90caf9;
 }
 
@@ -368,7 +435,7 @@ export default {
 
 .mft-book-selected {
   background: rgba(144, 202, 249, 0.25) !important;
-  border: 1px solid #90CAF9;
+  border: 1px solid #90caf9;
 }
 
 .mft-book-title {
@@ -383,7 +450,7 @@ export default {
 
 /* ── Summary ── */
 .mft-summary {
-  border: 1px dashed #90CAF9;
+  border: 1px dashed #90caf9;
 }
 
 .mft-summary-item {

@@ -38,7 +38,7 @@ from webserver.services.resource_service import ResourceService
 from webserver.recommend import CalibreFeatureSource, RecommendConfig, RecommendService, SqlCrowdSource, SqlProfileSource
 from webserver.constants import COLUMN_CATEGORY, COLUMN_FOLDER, COLUMN_PHY_COUNT, COLUMN_BOOK_TYPE, COLUMN_TRANSLATORS
 from webserver.constants import COLUMN_EXT_LINK, CUSTOM_COVER_IMAGE, COLUMN_DYNAMIC_COVER
-from webserver.constants import COLUMN_LOCATION, COLUMN_CATALOG, COLUMN_WORD_COUNT
+from webserver.constants import COLUMN_LOCATION, COLUMN_CATALOG, COLUMN_WORD_COUNT, COLUMN_MYBOOKS_FLAG
 from webserver.constants import SOCIAL_AUTH_PIPELINE, SOCIAL_AUTH_INACTIVE_USER_URL
 from webserver.version import VERSION
 
@@ -376,7 +376,8 @@ def make_app():
         added_translator = add_meta_in_calibre(cache, COLUMN_TRANSLATORS, "Translator", "text")
         added_catalog = add_meta_in_calibre(cache, COLUMN_CATALOG, "Catalog", "comments")
         added_word_count = add_meta_in_calibre(cache, COLUMN_WORD_COUNT, "Word Count", "int")
-        if added_source or added_category or added_phy_count or added_location or added_translator or added_catalog or added_word_count:
+        added_flag = add_meta_in_calibre(cache, COLUMN_MYBOOKS_FLAG, "MyBooks标记", "int")
+        if added_source or added_category or added_phy_count or added_location or added_translator or added_catalog or added_word_count or added_flag:
             need_sync_item_to_calibre = added_source or added_category or added_phy_count
             book_db = LibraryDatabase(os.path.expanduser(options.with_library))
             cache = book_db.new_api
@@ -443,6 +444,15 @@ def make_app():
     upgrade_status = "" if is_upgrade else "no"
     logging.info(f"The installed version is {installed_version}, {upgrade_status} need to check or upgrade table structure.")
     need_sync_item_time = AsyncService().setup(book_db, ScopedSession, need_check_db=is_upgrade)
+    try:
+        with substep("book_explore_index"):
+            from webserver.services.book_explore_index_service import BookExploreIndexService
+
+            BookExploreIndexService.get().init_app(
+                ScopedSession, cache, db_lock=BaseHandler.db_lock
+            )
+    except Exception:
+        logging.exception("Failed to initialize book explore index service")
     if is_upgrade and CONF.get("installed", False):
         logging.info("Need to save the setting for initialized version")
         SettingsSaver().save_extra_settings(CONF)
@@ -461,12 +471,12 @@ def make_app():
     # WebDAV must come before files.routes() because files has a catch-all (r"/(.*)")
     # We need to get routes from handlers module without files, add webdav, then add files
     import importlib
-    names = ["assistant", "mcp", "admin", "barcode", "scan", "opds", "book", "mynexus", "book_review", "booklist", "share", "user", "meta", "audio", "toolbox", "sync", "tts", "folder", "reader_dict", "koreader", "cover_background", "novel_format"]
+    names = ["assistant", "mcp", "admin", "barcode", "scan", "opds", "book", "mynexus", "book_review", "book_explore", "booklist", "share", "user", "meta", "audio", "toolbox", "sync", "tts", "folder", "reader_dict", "koreader", "cover_background", "epub_variant", "epub_revision", "epub_inplace"]
     mods = {}
     for name in names:
         with substep("import_handler:" + name):
             mods[name] = importlib.import_module("webserver.handlers." + name)
-    assistant, mcp, admin, barcode, scan, opds, book, mynexus, book_review, booklist, share, user, meta, audio, toolbox, sync, tts, folder, reader_dict, koreader, cover_background, novel_format = (mods[n] for n in names)
+    assistant, mcp, admin, barcode, scan, opds, book, mynexus, book_review, book_explore, booklist, share, user, meta, audio, toolbox, sync, tts, folder, reader_dict, koreader, cover_background, epub_variant, epub_revision, epub_inplace = (mods[n] for n in names)
 
     app_routes = []
     app_routes += social_routes.SOCIAL_AUTH_ROUTES
@@ -474,15 +484,22 @@ def make_app():
     app_routes += assistant.routes()
     app_routes += mcp.routes()
     app_routes += admin.routes()
+    app_routes += epub_variant.routes()
+    app_routes += epub_revision.routes()
+    app_routes += epub_inplace.routes()
     with substep("import_handler:email_import"):
         from webserver.handlers import email_import as email_import_handler
     app_routes += email_import_handler.routes()
+    with substep("import_handler:baidu_pan"):
+        from webserver.handlers import baidu_pan as baidu_pan_handler
+    app_routes += baidu_pan_handler.routes()
     app_routes += barcode.routes()
     app_routes += scan.routes()
     app_routes += opds.routes()
     app_routes += book.routes()
     app_routes += mynexus.routes()
     app_routes += book_review.routes()
+    app_routes += book_explore.routes()
     app_routes += booklist.routes()
     app_routes += share.routes()
     app_routes += user.routes()
@@ -495,7 +512,6 @@ def make_app():
     app_routes += reader_dict.routes()
     app_routes += koreader.routes()
     app_routes += cover_background.routes()
-    app_routes += novel_format.routes()
 
     # Podcast routes are always registered; each handler calls check_podcast_enabled()
     # at request time, so toggling ENABLE_PODCAST_SERVICE takes effect without restart.
@@ -565,6 +581,16 @@ def make_app():
         cache_clean_service = get_cache_clean_service()
         cache_clean_service.setup(cache)
         cache_clean_service.start()
+
+    with substep("epub_variant_cleaner"):
+        from webserver.services.epub_variant_service import install_cleaner
+
+        install_cleaner()
+
+    with substep("epub_revision_recovery"):
+        from webserver.services.epub_revision_service import install_revision_recovery
+
+        install_revision_recovery(cache)
 
     if CONF.get("IMPORT_BY_INOTIFY", False):
         from webserver.services.monitor_service import get_monitor_service

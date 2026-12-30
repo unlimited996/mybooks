@@ -23,6 +23,10 @@ class BackgroundTask:
     SERVICE_TYPE_CATALOG_EXTRACT = "catalog_extract"  # 目录提取
     SERVICE_TYPE_WORD_COUNT = "word_count"  # 字数统计
     SERVICE_TYPE_BULK_DELETE = "bulk_delete"  # 批量删除导入记录
+    SERVICE_TYPE_BAIDU_PAN = "baidu_pan"  # 百度网盘分享导入
+    SERVICE_TYPE_EPUB_VARIANT = "epub_variant"  # EPUB 派生版本生成
+    SERVICE_TYPE_EPUB_REVISION = "epub_revision"  # EPUB 原地修订
+    SERVICE_TYPE_BOOK_EXPLORE_INDEX = "book_explore_index"  # 书籍探索索引
     SERVICE_TYPE_OTHER = "other"  # 其他任务类型
 
     # 任务状态
@@ -124,6 +128,7 @@ class BackgroundService:
                 BackgroundTask.SERVICE_TYPE_AUDIO_IMPORT,
                 BackgroundTask.SERVICE_TYPE_METADATA_UPDATE,
                 BackgroundTask.SERVICE_TYPE_BULK_DELETE,
+                BackgroundTask.SERVICE_TYPE_BAIDU_PAN,
             ]:
                 # 删除该类型的现有运行中任务
                 tasks_to_remove = [
@@ -157,7 +162,8 @@ class BackgroundService:
 
     def update_progress(self, task_id: int, progress: int,
                         progress_data: Optional[Dict] = None,
-                        error_message: Optional[str] = None) -> bool:
+                        error_message: Optional[str] = None,
+                        service_item: Optional[str] = None) -> bool:
         """
         更新任务进度
 
@@ -183,11 +189,15 @@ class BackgroundService:
             if progress_data:
                 task.progress_data = progress_data
 
+            if service_item:
+                task.service_item = service_item
+
             if error_message:
                 task.error_message = error_message
                 task.status = BackgroundTask.STATUS_FAILED
 
-            logging.debug(f"Updated task {task_id} progress to {progress}%")
+            if progress % 5 == 0:
+                logging.debug(f"Updated task {task_id} progress to {progress}%")
             return True
 
     def complete_task(self, task_id: int, error_message: Optional[str] = None) -> bool:

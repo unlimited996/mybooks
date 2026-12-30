@@ -35,7 +35,7 @@ settings = {
     # 系统时区：阅读统计等按「天」分桶的时间基准。"auto" = 跟随站点语言（简繁中文 UTC+8、
     # 英文 UTC），也可填任意 IANA 时区名（如 Asia/Shanghai）。见 webserver/site_time.py。
     "site_timezone" : "auto",
-    "site_theme"    : "dark",
+    "site_theme"    : "light",
     # 管理员配置的「网站默认访问链接」。留空时分享链接、二维码、OPDS/WebDAV 说明页
     # 与 Podcast 订阅链接使用当前访问地址；反代或内网访问下想让对外域名出现在这些
     # 链接里时填写（不含结尾斜杠）。
@@ -190,6 +190,31 @@ settings = {
     "ENABLE_STAMP_FEATURE": False,
     "STAMP_POSITION": "bottom-right",
 
+    "EPUB_VARIANT_ENABLED": False,
+    "EPUB_VARIANT_DIR": "/data/epub-variants",
+    "EPUB_VARIANT_MAX_MB": 500,
+    "EPUB_VARIANT_MAX_ENTRIES": 20000,
+    "EPUB_VARIANT_ZIP_MAX_RATIO": 100,
+    "EPUB_VARIANT_MAX_ANNOTATIONS": 2000,
+    "EPUB_VARIANT_MAX_REVIEWS": 50,
+    "EPUB_VARIANT_MAX_PROFILES": 1000,
+    "EPUB_VARIANT_MAX_SOCIAL_MB": 24,
+    "EPUB_VARIANT_AVATAR_MAX_KB": 200,
+    "EPUB_VARIANT_AVATAR_TOTAL_MB": 15,
+    "EPUB_VARIANT_MAX_OUTPUT_MB": 600,
+    "EPUB_VARIANT_UNLOCATED_MAX_RATIO": 0.2,
+    "EPUB_VARIANT_MAX_CONCURRENT": 2,
+    "EPUB_VARIANT_STRIP_SIGNATURE": False,
+    "EPUB_VARIANT_TASK_TIMEOUT_SEC": 1800,
+    "EPUB_VARIANT_TMP_TTL_SEC": 3600,
+    "EPUB_VARIANT_TTL_SEC": 86400,
+    "EPUB_VARIANT_CLEANUP_INTERVAL_SEC": 3600,
+    "EPUB_REVISION_ENABLED": True,
+    "EPUB_REVISION_BACKUP_DIR": "/data/epub-revisions",
+    "EPUB_REVISION_KEEP_BACKUPS": 3,
+    "EPUB_REVISION_MAX_RULES": 200,
+    "EPUB_REVISION_MAX_MATCHES": 50000,
+    "EPUB_REVISION_TASK_TIMEOUT_SEC": 3600,
     "EPUB_VIEWER": "MyReader",
     # Embedded MyReader (web) dictionaries — defaults for the reader's
     # dictionary list, see webserver/handlers/reader_dict.py.
@@ -206,6 +231,7 @@ settings = {
     "ENABLE_DATA_SYNC": True,
     "ENABLE_KOREADER_SERVICE": True,
     "MYREADER_SYNC_PATH": "/data/sync/",
+    "ENABLE_BOOK_EXPLORE_INDEX": False,    # 启用书名、目录及简介索引（书籍探索关键词维度）
     "ENABLE_BOOK_REVIEW": True,            # 允许用户对书籍进行评论及评分
     "REVIEW_REQUIRES_APPROVAL": False,     # 评论需要审核后才能展示
     "ENABLE_BOOK_RECOMMEND_TO_OTHERS": True,  # 评价是否计入推荐人数/首页推荐位
@@ -275,11 +301,28 @@ settings = {
     "EMAIL_IMPORT_AFTER_PROCESS": "mark_read",
     "EMAIL_IMPORT_MOVE_FOLDER": "MyBooks-Processed",
 
-    "PDF_TILE_WITH_FILE_NAME": False,
+    # 百度网盘导入：OAuth 为主路径，Cookie 仅用于「自动转存」后的分享链接导入。
+    "ENABLE_BAIDU_PAN_IMPORT": False,
+    "ENABLE_BAIDU_PAN_AUTO_TRANSFER": False,
+    "BAIDU_PAN_COOKIE": "",
+    "BAIDU_PAN_MAX_TOTAL_MB": 100,
+    "BAIDU_PAN_MAX_FILE_MB": 20,
+    "BAIDU_PAN_MAX_FILES": 200,
+    "NETDISK_PROVIDER": "baidu",
+    "NETDISK_RELAY_BASE": "https://mybooks.top",
+    "BAIDU_PAN_APP_DIR": "/apps/MyBooks",
+    "BAIDU_PAN_TRANSFER_ROOT": "/apps/MyBooks/MyBooks-Import",
+    # token 与实例标识只由授权接口写配置文件，不进入管理端保存白名单。
+    "BAIDU_PAN_INSTANCE_ID": "",
+    "BAIDU_PAN_REFRESH_TOKEN": "",
+    "BAIDU_PAN_ACCESS_TOKEN": "",
+    "BAIDU_PAN_ACCESS_TOKEN_EXPIRES_AT": 0,
+    "BAIDU_PAN_ACCOUNT": "",
+
+    "PDF_TILE_WITH_FILE_NAME": True,
 
     "TOOL_ROOT": "/data/books/tools/",
     "ENABLE_TOOLBOX_DEV_MODE": False,
-    "ENABLE_TOOLBOX_STORE": True,
 
     "SOCIAL_AUTH_LOGIN_URL"          : '/',
     "SOCIAL_AUTH_LOGIN_REDIRECT_URL" : '/api/done/',
@@ -310,6 +353,7 @@ settings = {
     'smtp_encryption'   : "SSL",
     'smtp_username'     : "sender@126.com",
     'smtp_password'     : "password",
+    'MAIL_MAX_ATTACHMENT_MB': 20,
     'douban_apikey'     : "0df993c66c0c636e29ecbb5344252a4a",
     'douban_baseurl'    : "http://douban-rs-api:80/",
     'douban_max_count'  : 2,

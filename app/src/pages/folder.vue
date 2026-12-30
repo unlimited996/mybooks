@@ -2,23 +2,32 @@
   <div>
     <v-row>
       <v-col cols="12" class="d-flex align-center flex-wrap">
-        <v-chip :color="path ? '#003153' : 'amber darken-3'" dark class="mr-1" @click="goTo('')">
+        <v-chip
+          :color="path ? 'primary' : 'warning'"
+          class="mr-1 text-white"
+          @click="goTo('')"
+        >
           <v-icon>mdi-home</v-icon>
         </v-chip>
-        <template v-for="(crumb, idx) in crumbs">
-          <v-icon :key="'sep' + idx" small>mdi-chevron-right</v-icon>
+        <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
+          <v-icon size="small">mdi-chevron-right</v-icon>
           <v-chip
-            :key="crumb.path"
-            :color="idx === crumbs.length - 1 ? 'amber darken-3' : '#003153'"
-            dark
-            class="mx-1"
+            :color="idx === crumbs.length - 1 ? 'warning' : 'primary'"
+            class="mx-1 text-white"
             @click="goTo(crumb.path)"
           >
             {{ crumb.name }}
           </v-chip>
         </template>
-        <v-btn v-if="isAdmin && path" icon small :title="$t('folder.rename')" @click="openRename">
-          <v-icon small>mdi-pencil</v-icon>
+        <v-btn
+          v-if="isAdmin && path"
+          icon
+          size="small"
+          :title="$t('folder.rename')"
+          @click="openRename"
+          variant="text"
+        >
+          <v-icon size="small">mdi-pencil</v-icon>
         </v-btn>
         <v-divider class="mt-3 mb-0 mx-2"></v-divider>
       </v-col>
@@ -31,22 +40,32 @@
           class="mr-2 mb-2"
           @click="goTo(childPath(item.name))"
         >
-          <v-icon left color="amber darken-3">mdi-folder</v-icon>
+          <v-icon start color="amber-darken-3">mdi-folder</v-icon>
           {{ item.name }}
-          <span class="ml-2 grey--text">{{ item.count }}</span>
+          <span class="ml-2 text-medium-emphasis">{{ item.count }}</span>
         </v-chip>
       </v-col>
 
       <v-col v-if="books.length" cols="12">
         <book-cards :books="books"></book-cards>
       </v-col>
-      <v-col v-else-if="loaded && !subFolders.length" cols="12" class="text-center grey--text py-8">
-        {{ $t('folder.empty') }}
+      <v-col
+        v-else-if="loaded && !subFolders.length"
+        cols="12"
+        class="text-center text-medium-emphasis py-8"
+      >
+        {{ $t("folder.empty") }}
       </v-col>
 
       <v-col cols="12">
         <v-container class="max-width">
-          <v-pagination v-if="pageCount > 1" v-model="page" :length="pageCount" circle @input="changePage"></v-pagination>
+          <v-pagination
+            v-if="pageCount > 1"
+            v-model="page"
+            :length="pageCount"
+            @update:model-value="changePage"
+            rounded="circle"
+          ></v-pagination>
         </v-container>
       </v-col>
     </v-row>
@@ -64,13 +83,13 @@
       @confirm="submitRename(false)"
     >
       <v-text-field
-        :value="renameName"
+        :model-value="renameName"
         :label="$t('folder.newName')"
         :counter="maxLen"
-        outlined
+        variant="outlined"
         autofocus
         hide-details="auto"
-        @input="onRenameInput"
+        @update:model-value="onRenameInput"
         @keydown.enter="renameValid && submitRename(false)"
       ></v-text-field>
     </AppDialog>
@@ -86,12 +105,15 @@
       :confirm-loading="renaming"
       @confirm="submitRename(true)"
     >
-      {{ $t('folder.mergeConfirm', { target: mergeTarget, count: mergeCount }) }}
+      {{
+        $t("folder.mergeConfirm", { target: mergeTarget, count: mergeCount })
+      }}
     </AppDialog>
   </div>
 </template>
 
 <script>
+import { useHead } from "#app";
 import BookCards from "~/components/BookCards.vue";
 import { cleanSegment } from "~/components/FolderEditor.vue";
 
@@ -111,9 +133,6 @@ export default {
     mergeTarget: "",
     mergeCount: 0,
   }),
-  head() {
-    return { title: this.path ? this.path : this.$t("folder.title") };
-  },
   computed: {
     path() {
       return this.$route.query.path || "";
@@ -137,24 +156,37 @@ export default {
       return this.path ? this.path.split(".") : [];
     },
     crumbs() {
-      return this.segments.map((name, idx) => ({ name, path: this.segments.slice(0, idx + 1).join(".") }));
+      return this.segments.map((name, idx) => ({
+        name,
+        path: this.segments.slice(0, idx + 1).join("."),
+      }));
     },
     subFolders() {
       if (this.segments.length === 0) {
         return this.tree;
       }
-      return this.segments.reduce((nodes, name) => nodes.find((n) => n.name === name)?.children || [], this.tree);
+      return this.segments.reduce(
+        (nodes, name) => nodes.find((n) => n.name === name)?.children || [],
+        this.tree,
+      );
     },
     renameValid() {
-      return !!this.renameName && this.renameName !== this.segments[this.segments.length - 1];
+      return (
+        !!this.renameName &&
+        this.renameName !== this.segments[this.segments.length - 1]
+      );
     },
   },
   watch: {
     "$route.query": "loadBooks",
   },
   created() {
+    useHead(() => {
+      return { title: this.path ? this.path : this.$t("folder.title") };
+    });
     this.$store.commit("navbar", true);
-    this.page = 1 + Math.floor(parseInt(this.$route.query.start || 0) / this.pageSize);
+    this.page =
+      1 + Math.floor(parseInt(this.$route.query.start || 0) / this.pageSize);
   },
   mounted() {
     this.loadTree();
@@ -168,7 +200,13 @@ export default {
       this.$router.push({ query: path ? { path } : {} });
     },
     changePage() {
-      this.$router.push({ query: { ...this.$route.query, start: (this.page - 1) * this.pageSize, size: this.pageSize } });
+      this.$router.push({
+        query: {
+          ...this.$route.query,
+          start: (this.page - 1) * this.pageSize,
+          size: this.pageSize,
+        },
+      });
     },
     async loadTree() {
       const rsp = await this.$backend("/folders");
@@ -181,7 +219,11 @@ export default {
         this.loaded = true;
         return;
       }
-      const query = new URLSearchParams({ path: this.path, start: this.$route.query.start || 0, size: this.pageSize });
+      const query = new URLSearchParams({
+        path: this.path,
+        start: this.$route.query.start || 0,
+        size: this.pageSize,
+      });
       const rsp = await this.$backend(`/folder/books?${query}`);
       if (rsp.err !== "ok") {
         this.$alert("error", rsp.msg);
@@ -189,7 +231,8 @@ export default {
       }
       this.books = rsp.books;
       this.total = rsp.total;
-      this.page = 1 + Math.floor(parseInt(this.$route.query.start || 0) / this.pageSize);
+      this.page =
+        1 + Math.floor(parseInt(this.$route.query.start || 0) / this.pageSize);
       this.loaded = true;
     },
     openRename() {
@@ -204,7 +247,11 @@ export default {
       try {
         const rsp = await this.$backend("/folder/rename", {
           method: "POST",
-          body: JSON.stringify({ path: this.path, name: this.renameName, merge }),
+          body: JSON.stringify({
+            path: this.path,
+            name: this.renameName,
+            merge,
+          }),
         });
         if (rsp.err === "folder.exists" && !merge) {
           this.mergeTarget = rsp.target;

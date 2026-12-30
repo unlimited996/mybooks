@@ -15,9 +15,11 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -116,6 +118,29 @@ def _search_ffmpeg(root: str) -> str:
     return ""
 
 
+def _tool_python_executable(path: str) -> bool:
+    if not path or not os.path.isfile(path):
+        return False
+    if os.name == "posix" and not os.access(path, os.X_OK):
+        return False
+    return True
+
+
+def _tool_python_in(directory: str) -> str:
+    """在目录里找随包工具 Python 解释器（Windows 嵌入包 / POSIX 独立构建）。"""
+    if not directory:
+        return ""
+    if os.name == "nt":
+        relative = (("python.exe",),)
+    else:
+        relative = (("bin", "python3"), ("bin", "python"))
+    for parts in relative:
+        path = os.path.join(directory, *parts)
+        if _tool_python_executable(path):
+            return _abspath(path)
+    return ""
+
+
 @dataclass(frozen=True)
 class Layout:
     app_dir: str          # 安装根（Tauri exe 所在目录）
@@ -133,6 +158,7 @@ class Layout:
     log_dir: str
     myreader_static_dir: str = ""  # MyReader 静态导出产物（readerx/open.html 所在）
     fonts_dir: str = ""           # 随包字体（Lato；AZW3 转换用）
+    tool_python: str = ""         # 随包工具 Python 解释器（MYBOOKS_TOOL_PYTHON）
 
     @property
     def db_path(self) -> str:
@@ -172,22 +198,30 @@ class Layout:
             os.makedirs(path, exist_ok=True)
 
     def managed_settings(self, install_pending: bool,
-                         reader_available: bool = False) -> dict:
+                         reader_available: bool = False,
+                         auto_settings=None) -> dict:
         """桌面端强制设置（写入 manual.py）。
 
         ``reader_available``：MyReader 静态层已构建且静态服务器启动成功时，
         默认使用 MyReader 阅读 EPUB/PDF/CBZ/FB2；否则回退到 app/dist 自带的
         epub.js / pdf.js（安装包在缺少静态产物时仍可阅读）。
+
+        ``auto_settings``：auto.py 里用户保存过的设置。设置页可调的键
+        （AUTO_CHECKING_NEW_VERSION / ENABLE_TOOLBOX_STORE / EPUB_VIEWER /
+        PDF_READER / scan_upload_path）只在用户尚未保存时写入桌面默认值——
+        manual.py 优先级高于 auto.py，每次都写死会让设置页的修改在重启后复位。
         """
+        if auto_settings is None:
+            auto_settings = read_auto_settings(self.settings_dir)
+        saved = auto_settings if isinstance(auto_settings, dict) else {}
+
+        def user_saved(key):
+            return key in saved
+
         settings = {
-            "STANDALONE": True,
-            # 桌面端由 Tauri 壳负责更新，关闭上游的版本检查/自动升级提示
-            "AUTO_CHECKING_NEW_VERSION": False,
-            # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
-            # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
-            # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
-            "EPUB_VIEWER": "MyReader" if reader_available else "epubjs.html",
-            "PDF_READER": "MyReader" if reader_available else "pdfjs.html",
+            # 页脚版本行与服务器版保持一致：只显示 mybooks 版本号
+            # （AppFooter 会在 STANDALONE=True 时追加 "(Standalone)"）。
+            "STANDALONE": False,
             # Tornado Application 会按 static_path 自动注册一个 /static/ 前缀的
             # StaticFileHandler（root=app/dist），把 /static/foo 映射成
             # app/dist/foo 而不是 app/dist/static/foo → 内置 epubjs 阅读器的
@@ -205,7 +239,6 @@ class Layout:
             "with_library": self.library_dir,
             "user_database": "sqlite:///" + self.db_path.replace("\\", "/"),
             "upload_path": os.path.join(self.data_dir, "upload"),
-            "scan_upload_path": os.path.join(self.data_dir, "imports"),
             "convert_path": os.path.join(self.data_dir, "convert"),
             "progress_path": os.path.join(self.data_dir, "progress"),
             "extract_path": os.path.join(self.data_dir, "extract"),
@@ -217,6 +250,29 @@ class Layout:
             "MYREADER_SYNC_PATH": os.path.join(self.data_dir, "sync"),
             "audio_output_folder": os.path.join(self.data_dir, "audios"),
         }
+        if not user_saved("AUTO_CHECKING_NEW_VERSION"):
+            # 与上游默认一致：桌面端默认开启自动检查版本更新；用户在设置页
+            # 关闭后写入 auto.py，后续启动尊重其选择。
+            settings["AUTO_CHECKING_NEW_VERSION"] = True
+        if not user_saved("ENABLE_TOOLBOX_STORE"):
+            # 与上游默认一致：桌面端默认开启工具商店；用户在设置页关闭后
+            # 写入 auto.py，后续启动尊重其选择。
+            settings["ENABLE_TOOLBOX_STORE"] = True
+        # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
+        # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
+        # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
+        if not reader_available:
+            settings["EPUB_VIEWER"] = "epubjs.html"
+            settings["PDF_READER"] = "pdfjs.html"
+        else:
+            if not user_saved("EPUB_VIEWER"):
+                settings["EPUB_VIEWER"] = "MyReader"
+            if not user_saved("PDF_READER"):
+                settings["PDF_READER"] = "MyReader"
+        if not valid_scan_upload_path(saved.get("scan_upload_path")):
+            # 旧容器版/迁移过来的 auto.py 常带 Docker 路径或失效的旧数据目录；
+            # 这种值不能当成用户保存的桌面设置，否则导入和目录监控全失效。
+            settings["scan_upload_path"] = os.path.join(self.data_dir, "imports")
         if install_pending:
             # 上游默认 site_language="auto" 在安装完成前会被前端当成 locale 名
             # （auto.json 不存在）；安装页会按用户选择写 auto.py 覆盖，安装完成后
@@ -379,6 +435,28 @@ def resolve_layout(environ=None, frozen=None, executable=None,
         ]
     myreader_static_dir = _first_existing_dir(myreader_candidates)
 
+    # 外置工具箱工具的运行解释器（如 audiobook_srt 的 faster-whisper 依赖）。
+    # 显式环境变量优先（测试/自定义部署）；无效时告警并回退随包运行时，避免
+    # 残留的环境变量把后端启动直接卡死。
+    explicit_tool_python = _env(environ, "MYBOOKS_TOOL_PYTHON")
+    if (len(explicit_tool_python) >= 2
+            and explicit_tool_python[0] == explicit_tool_python[-1]
+            and explicit_tool_python[0] in ("'", '"')):
+        explicit_tool_python = explicit_tool_python[1:-1].strip()
+    tool_python = ""
+    if explicit_tool_python:
+        expanded = os.path.expanduser(explicit_tool_python)
+        if os.path.isabs(expanded) and _tool_python_executable(expanded):
+            tool_python = _abspath(expanded)
+        else:
+            logging.warning(
+                "[desktop] 忽略无效的 MYBOOKS_TOOL_PYTHON=%r（需要绝对路径且为可执行文件）",
+                explicit_tool_python)
+    if not tool_python and frozen:
+        tool_python = _tool_python_in(os.path.join(app_dir, "tool-python"))
+        if not tool_python:
+            tool_python = _tool_python_in(os.path.join(meipass, "tool-python"))
+
     library_default = (default_library_dir(environ, app_dir) if frozen
                        else default_library_dir(environ))
     library_dir = _abspath(_env(environ, "MYBOOKS_LIBRARY") or library_default)
@@ -399,6 +477,7 @@ def resolve_layout(environ=None, frozen=None, executable=None,
         system_plugins_dir=system_plugins,
         myreader_static_dir=myreader_static_dir,
         fonts_dir=fonts_dir,
+        tool_python=tool_python,
         library_dir=library_dir,
         settings_dir=settings_dir,
         log_dir=log_dir,
@@ -433,19 +512,137 @@ def write_manual_settings(settings_dir: str, settings: dict) -> str:
     return path
 
 
-def detect_installed(settings_dir: str) -> bool:
-    """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
+def _read_auto_settings_strict(settings_dir: str) -> dict:
     path = os.path.join(settings_dir, "auto.py")
     if not os.path.isfile(path):
-        return False
+        return {}
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        source = f.read()
+    ns = {"__name__": "mybooks_auto_probe", "__file__": path}
+    exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
+    data = ns.get("settings")
+    if data is None:
+        return {}
+    if isinstance(data, dict):
+        return data
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            source = f.read()
-        ns = {"__name__": "mybooks_auto_probe", "__file__": path}
-        exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
-        return bool((ns.get("settings") or {}).get("installed"))
+        return dict(data)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("auto.py settings 不是映射") from exc
+
+
+def read_auto_settings(settings_dir: str) -> dict:
+    """读 auto.py（上游设置页保存的配置）；缺失/损坏时返回空字典。"""
+    try:
+        return _read_auto_settings_strict(settings_dir)
     except Exception:
+        return {}
+
+
+DESKTOP_DEFAULTS_MARKER = ".desktop-defaults-migrated"
+DESKTOP_MIGRATE_ENABLED_KEYS = (
+    "AUTO_CHECKING_NEW_VERSION",
+    "ENABLE_TOOLBOX_STORE",
+)
+
+
+def _write_text_atomic(path: str, content: str) -> None:
+    fd, tmp = tempfile.mkstemp(
+        prefix=".auto-", suffix=".tmp", dir=os.path.dirname(path) or ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _replace_auto_false_keys(settings_dir: str, keys) -> bool:
+    """把 auto.py 中指定键的 False 字面量改为 True，保留注释/迁移 guard。"""
+    path = os.path.join(settings_dir, "auto.py")
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+        source = f.read()
+    new_source = source
+    for key in keys:
+        pattern = re.compile(
+            r"(?m)^([ \t]*(['\"])%s\2[ \t]*:[ \t]*)False([ \t]*,?[ \t]*\r?)$"
+            % re.escape(key)
+        )
+        new_source, count = pattern.subn(
+            lambda m: m.group(1) + "True" + m.group(3), new_source
+        )
+        if not count:
+            return False
+    if new_source == source:
         return False
+    _write_text_atomic(path, new_source)
+    try:
+        saved = _read_auto_settings_strict(settings_dir)
+        if all(saved.get(key) is True for key in keys):
+            return True
+    except Exception:
+        pass
+    # 写入后读回不是 True：还原原文件，避免把配置改成未知状态
+    _write_text_atomic(path, source)
+    return False
+
+
+def migrate_desktop_defaults(settings_dir: str, data_dir: str) -> bool:
+    """把旧版落盘的 AUTO_CHECKING_NEW_VERSION / ENABLE_TOOLBOX_STORE
+    强制迁移为开启（一次性），之后用户在设置页的关闭选择仍持久保留。
+    """
+    marker = os.path.join(data_dir, DESKTOP_DEFAULTS_MARKER)
+    if os.path.exists(marker):
+        return False
+    path = os.path.join(settings_dir, "auto.py")
+    try:
+        if os.path.isfile(path):
+            saved = _read_auto_settings_strict(settings_dir)
+            targets = [
+                key for key in DESKTOP_MIGRATE_ENABLED_KEYS
+                if saved.get(key) is False
+            ]
+            if targets and not _replace_auto_false_keys(settings_dir, targets):
+                logging.warning(
+                    "[desktop] auto.py 无法就地修改 %s，按原配置保留",
+                    ",".join(targets),
+                )
+        os.makedirs(data_dir, exist_ok=True)
+        with open(marker, "w", encoding="utf-8", newline="\n") as f:
+            f.write("1\n")
+    except OSError:
+        logging.warning("[desktop] 迁移桌面默认开启项失败", exc_info=True)
+        return False
+    except Exception:
+        logging.exception("[desktop] 迁移桌面默认开启项失败")
+        return False
+    return True
+
+
+def detect_installed(settings_dir: str) -> bool:
+    """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
+    return bool(read_auto_settings(settings_dir).get("installed"))
+
+
+def valid_scan_upload_path(value) -> bool:
+    """auto.py 里的 scan_upload_path 是否是本机可用的桌面路径。
+
+    旧 WSL2 容器版 auto.py（安装页/首页公告/整份设置 dump 都会落盘）常见
+    Docker 路径 ``/data/books/imports/`` 或已失效的其他数据目录路径；这类值
+    不能当成用户有意保存的桌面设置，否则扫描/导入/目录监控都会失效。
+    """
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not text or not os.path.isabs(text):
+        return False
+    if text.replace("\\", "/").rstrip("/") == "/data/books/imports":
+        return False
+    return os.path.isdir(text)
 
 
 def preload_settings_modules(settings_dir: str) -> None:
@@ -480,10 +677,19 @@ def preload_settings_modules(settings_dir: str) -> None:
 
 # ---------- 端口 / 状态文件 ----------
 
+def _bind_address(host: str):
+    host = (host or "").strip() or "127.0.0.1"
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    return family, host
+
+
 def port_available(host: str, port: int) -> bool:
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    family, address = _bind_address(host)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
-        s.bind((host, int(port)))
+        s.bind((address, int(port)))
         return True
     except OSError:
         return False
@@ -492,14 +698,227 @@ def port_available(host: str, port: int) -> bool:
 
 
 def pick_port(host: str, preferred: int = 0) -> int:
-    if preferred and port_available(host, preferred):
+    family, address = _bind_address(host)
+    if preferred and port_available(address, preferred):
         return int(preferred)
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
-        s.bind((host, 0))
+        s.bind((address, 0))
         return int(s.getsockname()[1])
     finally:
         s.close()
+
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def bind_host(host: str, install_pending: bool) -> str:
+    """首次安装完成前只监听本机。
+
+    安装页 `/api/admin/install` 无需登录，局域网默认开启后若在安装完成前就
+    绑定 0.0.0.0，同网段的人可能抢先创建管理员。安装完成后上游会重启后端
+    （cookie_secret 变化触发），届时按调用方要求重新绑定 0.0.0.0。
+    """
+    host = (host or "").strip() or "127.0.0.1"
+    if install_pending and host not in LOOPBACK_HOSTS:
+        return "127.0.0.1"
+    return host
+
+
+_LAN_IPV4_NETWORKS = (
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+)
+# VPN/TUN/WSL/Hyper-V/VMware/代理 TUN 等虚拟网卡的常见名称片段（小写匹配）。
+_VIRTUAL_IFACE_HINTS = (
+    "vethernet", "hyper-v", "wsl", "vmware", "vmnet", "virtualbox", "vbox",
+    "docker", "wireguard", "tailscale", "zerotier", "clash", "mihomo",
+    "sing-box", "teredo", "isatap", "vpn", "hamachi", "radmin", "npcap",
+    "loopback", "bluetooth", "wi-fi direct", "wifi direct", "tunnel",
+    "virtual", "veth", "lxc", "virbr", "podman", "minikube",
+    "本地连接*", "虚拟",
+)
+_VIRTUAL_IFACE_PREFIXES = (
+    "tun", "tap", "wg", "utun", "ppp", "br-", "docker", "veth",
+)
+
+
+def _usable_lan_ipv4(ip) -> str:
+    text = str(ip or "").split("%", 1)[0].strip()
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError:
+        return ""
+    if addr.version != 4:
+        return ""
+    if not any(addr in net for net in _LAN_IPV4_NETWORKS):
+        return ""
+    return text
+
+
+def _is_virtual_interface(name: str) -> bool:
+    lower = (name or "").strip().lower()
+    if not lower:
+        return False
+    if any(hint in lower for hint in _VIRTUAL_IFACE_HINTS):
+        return True
+    return lower.startswith(_VIRTUAL_IFACE_PREFIXES)
+
+
+def pick_lan_ipv4(candidates) -> str:
+    """从候选地址中选一个可在局域网访问的本机 IPv4。
+
+    候选可以是 ``"ip"`` 或 ``(ip, ifname[, is_up])``：只接受 RFC1918 私网
+    地址（排除公网/CGNAT/198.18 TUN 段），跳过虚拟网卡与未启用接口。
+    """
+    for item in candidates or ():
+        if isinstance(item, (tuple, list)):
+            raw = item[0] if item else ""
+            name = item[1] if len(item) > 1 else ""
+            up = item[2] if len(item) > 2 else True
+            if not up or _is_virtual_interface(name):
+                continue
+        else:
+            raw = item
+        ip = _usable_lan_ipv4(raw)
+        if ip:
+            return ip
+    return ""
+
+
+def _psutil_lan_interfaces():
+    """枚举可用的物理网卡 RFC1918 IPv4，按 192.168 > 10 > 172.16 排序。"""
+    try:
+        import psutil
+        addrs = psutil.net_if_addrs()
+        stats = psutil.net_if_stats()
+    except Exception:
+        return []
+    out = []
+    try:
+        for name, entries in addrs.items():
+            if _is_virtual_interface(name):
+                continue
+            stat = stats.get(name)
+            if stat is not None and not getattr(stat, "isup", True):
+                continue
+            for entry in entries:
+                if getattr(entry, "family", None) != socket.AF_INET:
+                    continue
+                ip = _usable_lan_ipv4(getattr(entry, "address", ""))
+                if ip:
+                    out.append((ip, name))
+    except Exception:
+        return []
+
+    def score(pair):
+        addr = ipaddress.ip_address(pair[0])
+        if addr in _LAN_IPV4_NETWORKS[0]:
+            rank = 3
+        elif addr in _LAN_IPV4_NETWORKS[1]:
+            rank = 2
+        else:
+            rank = 1
+        return (-rank, (pair[1] or "").lower(), pair[0])
+
+    return sorted(out, key=score)
+
+
+def _default_route_ipv4() -> str:
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # UDP connect 不会真的发包，只让系统选出默认路由出口地址。
+            probe.connect(("192.0.2.1", 9))
+            return _usable_lan_ipv4(probe.getsockname()[0])
+        finally:
+            probe.close()
+    except Exception:
+        return ""
+
+
+def _hostname_lan_ipv4() -> str:
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except Exception:
+        return ""
+    for info in infos:
+        try:
+            ip = _usable_lan_ipv4(info[4][0])
+        except Exception:
+            continue
+        if ip:
+            return ip
+    return ""
+
+
+def detect_lan_ipv4() -> str:
+    """探测本机局域网 IPv4（RFC1918，排除 VPN/TUN/WSL/Hyper-V 等虚拟网卡）。
+
+    优先默认路由出口，但要求它属于可用物理接口；若默认路由在虚拟网卡
+    （Clash/代理/VPN 全隧道）上，则改选物理网卡上的私网地址。任何探测
+    异常都降级为空串，不能阻断桌面后端启动。
+    """
+    try:
+        route_ip = _default_route_ipv4()
+        interfaces = _psutil_lan_interfaces()
+        if route_ip:
+            if not interfaces or any(ip == route_ip for ip, _ in interfaces):
+                return route_ip
+        if interfaces:
+            return interfaces[0][0]
+        return _hostname_lan_ipv4()
+    except Exception:
+        return ""
+
+
+def _is_loopback_bind_host(host: str) -> bool:
+    raw = (host or "").strip()
+    if not raw:
+        return True
+    if raw.startswith("[") and raw.endswith("]"):
+        raw = raw[1:-1]
+    if raw.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(raw).is_loopback
+    except ValueError:
+        return False
+
+
+def desktop_default_site_url(host: str, port: int, scheme: str = "http",
+                             lan_ip: str = None) -> str:
+    """桌面端默认对外/局域网地址（用于 OPDS/WebDAV 说明页与分享链接）。
+
+    仅在确实监听非回环地址（开启局域网访问）时返回
+    ``scheme://<host或lan-ip>:<port>``；具体绑定地址直接采用该地址，
+    通配符绑定才探测局域网 IP；否则返回空串，由前端回退当前访问地址。
+    桌面 WebView 用 ``http://127.0.0.1:<port>`` 打开时，用户复制出来的
+    默认地址应是手机/平板能访问的局域网地址而不是回环地址。
+    """
+    bind = (host or "").strip()
+    if not bind or _is_loopback_bind_host(bind):
+        return ""
+    proto = (scheme or "http").strip().lower()
+    if proto not in ("http", "https"):
+        proto = "http"
+    raw_bind = bind[1:-1] if bind.startswith("[") and bind.endswith("]") else bind
+    if raw_bind == "::":
+        # Tornado 对 AF_INET6 监听启用 IPV6_V6ONLY，探测到的 IPv4 地址不可达
+        return ""
+    if raw_bind != "0.0.0.0":
+        try:
+            ip = str(ipaddress.ip_address(raw_bind))
+        except ValueError:
+            return ""
+    else:
+        ip = detect_lan_ipv4() if lan_ip is None else (lan_ip or "").strip()
+        if not ip:
+            return ""
+    if ":" in ip and not ip.startswith("["):
+        ip = "[%s]" % ip
+    return "%s://%s:%d" % (proto, ip, int(port))
 
 
 def write_json_atomic(path: str, data: dict) -> None:
@@ -526,6 +945,61 @@ def read_json(path: str) -> dict:
         return {}
 
 
+# ---------- 版本标识 ----------
+
+BUILD_INFO_NAME = "desktop-build.json"
+
+
+def build_info_candidates(layout) -> list:
+    """构建标记 ``desktop-build.json`` 的查找位置。
+
+    frozen：``_MEIPASS/desktop-build.json``（desktop/tools/build_backend.py 打进
+    ``_internal``）；开发运行：``desktop/build/desktop-build.json``（同一个构建
+    脚本顺手写一份，省得每次本地起后端都走 git）。
+    """
+    paths = []
+    runtime_root = getattr(layout, "runtime_root", "") or ""
+    if runtime_root:
+        paths.append(os.path.join(runtime_root, BUILD_INFO_NAME))
+    if not is_frozen():
+        repo_dir = os.path.dirname(os.path.dirname(_abspath(__file__)))
+        paths.append(os.path.join(repo_dir, "build", BUILD_INFO_NAME))
+    return paths
+
+
+def read_build_info(layout, candidates=None) -> dict:
+    """读取构建期写入的上游版本标记；缺失/损坏时返回空字典。"""
+    for path in (candidates if candidates is not None else
+                 build_info_candidates(layout)):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return {}
+
+
+def apply_version(layout, version_module=None) -> str:
+    """在 import webserver.main 之前覆盖 ``webserver.version.VERSION``。
+
+    上游发布构建靠 Dockerfile 的 ``ARG GIT_VERSION`` 重写 version.py；桌面端
+    不走 Dockerfile，源码里的 ``v0.0.1`` 会原样出现在页脚，还会触发上游的
+    Tornado autoreload / DEBUG 日志分支。这里用构建标记里的 mybooks 版本
+    （即服务器版会显示的 v4.8.1）覆盖，保持页面完全一致。
+    """
+    if version_module is None:
+        import webserver.version as version_module  # noqa: PLC0415
+
+    info = read_build_info(layout)
+    version = str(info.get("mybooks_version") or "").strip()
+    if version:
+        version_module.VERSION = version
+        return version
+    return version_module.VERSION
+
+
 # ---------- 子进程环境 ----------
 
 def apply_env(layout: Layout, environ=None) -> dict:
@@ -540,6 +1014,12 @@ def apply_env(layout: Layout, environ=None) -> dict:
     environ["PYTHONUTF8"] = "1"
     environ["PYTHONIOENCODING"] = "utf-8"
     environ["MYBOOKS_DESKTOP"] = "1"
+    if layout.tool_python:
+        # 可选宿主能力：外置工具需要独立 Python（pip/worker）时使用；不加入 PATH。
+        environ["MYBOOKS_TOOL_PYTHON"] = layout.tool_python
+    else:
+        # 清理外部残留/空白值，避免工具读到不可用的解释器路径。
+        environ.pop("MYBOOKS_TOOL_PYTHON", None)
     path_parts = [layout.calibre_dir]
     if layout.ffmpeg_dir:
         path_parts.append(layout.ffmpeg_dir)
@@ -550,6 +1030,93 @@ def apply_env(layout: Layout, environ=None) -> dict:
     return environ
 
 
+_JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+_child_job_handle = None
+
+
+def install_child_process_job(log=logging) -> bool:
+    """Windows：把后端进程放进 KILL_ON_JOB_CLOSE 的 Job，退出/崩溃时随带结束全部子进程。
+
+    外置工具会经 tool-python 启动 worker / pip / ffmpeg 子进程，桌面后端优雅退出时
+    Python 进程的退出不会终止它们（会占 CPU、锁住安装目录文件）。Job 由内核在进程退出
+    时关闭并终止成员进程。失败只告警、不阻断启动；非 Windows 返回 False。
+    """
+    global _child_job_handle
+    if os.name != "nt":
+        return False
+    if _child_job_handle is not None:
+        return True
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _BasicLimit(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_longlong),
+                ("PerJobUserTimeLimit", ctypes.c_longlong),
+                ("LimitFlags", wintypes.DWORD),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD),
+            ]
+
+        class _IoCounters(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_ulonglong),
+                ("WriteOperationCount", ctypes.c_ulonglong),
+                ("OtherOperationCount", ctypes.c_ulonglong),
+                ("ReadTransferCount", ctypes.c_ulonglong),
+                ("WriteTransferCount", ctypes.c_ulonglong),
+                ("OtherTransferCount", ctypes.c_ulonglong),
+            ]
+
+        class _ExtendedLimit(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _BasicLimit),
+                ("IoInfo", _IoCounters),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel32.SetInformationJobObject.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        kernel32.SetInformationJobObject.restype = wintypes.BOOL
+        kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+        kernel32.GetCurrentProcess.argtypes = []
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        job = kernel32.CreateJobObjectW(None, None)
+        if not job:
+            raise OSError(ctypes.get_last_error(), "CreateJobObjectW 失败")
+        info = _ExtendedLimit()
+        info.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not kernel32.SetInformationJobObject(
+                job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            err = ctypes.get_last_error()
+            kernel32.CloseHandle(job)
+            raise OSError(err, "SetInformationJobObject 失败")
+        if not kernel32.AssignProcessToJobObject(job, kernel32.GetCurrentProcess()):
+            err = ctypes.get_last_error()
+            kernel32.CloseHandle(job)
+            raise OSError(err, "AssignProcessToJobObject 失败")
+        _child_job_handle = job
+        return True
+    except Exception as exc:  # noqa: BLE001 - Job 安装失败不能阻断桌面启动
+        log.warning("[desktop] 安装子进程 Job 失败（退出时可能残留子进程）：%s", exc)
+        return False
+
+
 def calibre_tool(layout: Layout, name: str) -> str:
     base = name[:-4] if name.lower().endswith(".exe") else name
     for candidate in (base + ".exe", base):
@@ -557,6 +1124,103 @@ def calibre_tool(layout: Layout, name: str) -> str:
         if os.path.isfile(path):
             return path
     return os.path.join(layout.calibre_dir, base + (".exe" if os.name == "nt" else ""))
+
+
+def ensure_release_assets(layout, log=logging) -> list:
+    """开发运行时把 release_notes/thanks_to 补进前端 static 目录。
+
+    安装包由 desktop/tools/build_backend.py 复制（对齐 Dockerfile:102）；源码直跑
+    没有打包步骤，开发预览里点页脚版本号会因为没有文件而看不到更新公告。只写
+    前端构建产物 ``<repo>/app/dist``，不往 webserver/resources 里落未跟踪文件。
+    """
+    if is_frozen() or not getattr(layout, "runtime_root", ""):
+        return []
+    app_dist = os.path.join(layout.runtime_root, "app", "dist")
+    if os.path.normcase(_abspath(getattr(layout, "html_dir", ""))) != \
+            os.path.normcase(_abspath(app_dist)):
+        return []
+    # 只写真正构建过的前端目录：不能凭空创建 app/dist，否则会被当成前端候选项
+    if not os.path.isfile(os.path.join(app_dist, "index.html")):
+        return []
+    target_dir = os.path.join(app_dist, "static")
+    copied = []
+    for name in ("release_notes.txt", "thanks_to.txt"):
+        src = os.path.join(layout.runtime_root, name)
+        if not os.path.isfile(src):
+            continue
+        try:
+            os.makedirs(target_dir, exist_ok=True)
+            shutil.copy2(src, os.path.join(target_dir, name))
+            copied.append(name)
+        except OSError as exc:
+            log.warning("复制 %s 到前端 static 失败：%s", name, exc)
+    return copied
+
+
+def restore_site_icon(html_dir: str, site_icon: str, data_dir: str = "") -> bool:
+    """按站点设置重建 ``logo/favicon.ico``。
+
+    安装包升级会覆盖 ``_internal/app/dist``（含 logo/favicon.ico），而服务器版
+    的 logo/ 在数据卷里不受镜像升级影响。桌面端启动时按持久化的 site_icon
+    重新生成，避免用户选过的站点图标在升级后回到默认。
+
+    ``data_dir`` 用于旧版 WSL2 迁移：服务器版的站点图标在 ``data/logo``，
+    桌面端从 ``app/dist/logo`` 提供，优先从数据目录找源文件。
+    """
+    site_icon = (site_icon or "").strip()
+    if not site_icon or site_icon == "favicon_0":
+        return False
+    logo_dir = os.path.join(html_dir, "logo")
+    target = os.path.join(logo_dir, "favicon.ico")
+    sources = []
+    if data_dir:
+        sources.append(os.path.join(data_dir, "logo"))
+    sources.append(logo_dir)
+    for base in sources:
+        for ext in (".ico", ".png"):
+            src = os.path.join(base, site_icon + ext)
+            if not os.path.isfile(src):
+                continue
+            try:
+                if ext == ".png":
+                    from PIL import Image
+                    Image.open(src).save(target, format="ICO", sizes=[(64, 64)])
+                else:
+                    shutil.copy2(src, target)
+                return True
+            except Exception:
+                # 当前来源损坏/无法转换时继续尝试下一个扩展名/目录
+                continue
+    return False
+
+
+def restore_user_avatars(layout, log=logging) -> int:
+    """把数据目录里的用户头像补进前端静态目录。
+
+    旧版 WSL2 的用户头像属于服务器版 ``static_path/avatar``（迁移脚本复制到
+    ``data/avatar``）；桌面端从 ``app/dist/avatar`` 提供，安装包 payload 里只有
+    默认头像。启动时只补目标缺失的文件，不覆盖运行期新上传的头像。
+    """
+    src_dir = os.path.join(layout.data_dir, "avatar")
+    dst_dir = os.path.join(layout.html_dir, "avatar")
+    if not os.path.isdir(src_dir) or not os.path.isdir(dst_dir):
+        return 0
+    try:
+        names = os.listdir(src_dir)
+    except OSError:
+        return 0
+    copied = 0
+    for name in names:
+        src = os.path.join(src_dir, name)
+        dst = os.path.join(dst_dir, name)
+        if not os.path.isfile(src) or os.path.exists(dst):
+            continue
+        try:
+            shutil.copy2(src, dst)
+            copied += 1
+        except OSError as exc:
+            log.warning("恢复用户头像失败 %s：%s", name, exc)
+    return copied
 
 
 def install_calibre_fonts(layout: Layout, log=logging) -> int:
@@ -613,8 +1277,9 @@ def install_calibre_fonts(layout: Layout, log=logging) -> int:
 def disable_tornado_autoreload() -> None:
     """关闭 Tornado 的 autoreload（桌面端必须）。
 
-    上游 ``make_app`` 里 ``autoreload`` 被写成 ``VERSION == "v0.0.1"``；桌面端当前
-    版本正好是 v0.0.1，于是 Tornado 会监听所有已导入模块。保存设置会重写
+    上游 ``make_app`` 里 ``autoreload`` 被写成 ``VERSION == "v0.0.1"``；安装包
+    已由 :func:`apply_version` 注入 v4.8.1，但源码直跑（没有构建标记）仍可能
+    落在这个值上，于是 Tornado 会监听所有已导入模块。保存设置会重写
     settings/auto.py，触发 re-exec ``sys.executable + sys.argv``——frozen 后是
     ``mybooks-backend.exe`` 加上一组上游 tornado 参数，argparse 直接报未识别参数，
     进程退出、壳再做一次健康重启。这里把 autoreload.start 变成 no-op；少量确实
@@ -848,6 +1513,21 @@ def patch_upstream_paths(layout: Layout, reader_port: int = None,
         patch_cover_font(image_generator, font)
     except Exception:
         pass
+    # 仅 Windows：安装包升级会覆盖 payload 里的 logo/favicon.ico。macOS 的 .app
+    # 是 ad-hoc 签名（改 bundle 会破坏签名），Linux 的 payload 属 root，都不能写。
+    if os.name == "nt":
+        try:
+            from webserver import loader as _loader
+            restore_site_icon(
+                layout.html_dir, _loader.get_settings().get("site_icon", ""),
+                layout.data_dir)
+        except Exception:
+            logging.warning("恢复站点图标失败", exc_info=True)
+        try:
+            # 旧版 WSL2 迁移过来的头像在 data/avatar，桌面版从 app/dist/avatar 提供
+            restore_user_avatars(layout, log=logging)
+        except Exception:
+            logging.warning("恢复用户头像失败", exc_info=True)
 
     # MyReader 静态层经 /api/book/<id>/filepath 服务端到服务端取物理路径读流；
     # 上游白名单只有 epub/pdf/fb2，桌面端补 cbz（漫画包）。

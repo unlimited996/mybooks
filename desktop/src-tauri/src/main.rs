@@ -4,19 +4,21 @@
 // - 后端（mybooks webserver + shim calibre）由 PyInstaller 打成
 //   `<install>/backend/mybooks-backend.exe`，本壳只负责拉起/守护/优雅停止；
 // - 首启向导写 `<app_config>/desktop.json`（数据目录/书库/端口/开机自启）；
+//   配置里记录安装根目录，换目录安装后旧配置自动失效；
 // - 成功后窗口导航到 http://127.0.0.1:<port>/（内嵌 WebView2）；
 // - 后端正常退出来自 mybooks 安装页的 os._exit(0)（上游靠 supervisor 拉起），
 //   监控线程检测到进程退出/端口失联会自动重启。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
@@ -39,7 +41,8 @@ struct DesktopConfig {
     #[serde(default)]
     autostart: bool,
     /// 绑定 0.0.0.0，允许局域网访问（HTTP/HTTPS 跟随 https 开关）。
-    #[serde(default)]
+    /// 默认开启：手机/平板访问是常见需求，站点默认要求登录。
+    #[serde(default = "default_lan")]
     lan: bool,
     /// 全站 HTTPS；证书取 data/ssl/ssl.crt|key，缺失时后端自动生成自签证书。
     #[serde(default)]
@@ -47,10 +50,54 @@ struct DesktopConfig {
     /// 常驻：阻止系统休眠（网络/转换任务不中断）。
     #[serde(default)]
     prevent_sleep: bool,
+    /// 写入配置时的安装根目录。配置按 Tauri identifier 存在用户目录，不随安装
+    /// 位置变化；换目录安装后必须据此判定旧 data_dir/library 已不属于本次安装。
+    #[serde(default)]
+    install_root: String,
+    /// 桌面选项默认值版本，用于一次性迁移（见 migrate_config_options）。
+    #[serde(default)]
+    options_rev: u32,
 }
+
+/// 1：局域网访问改为默认开启，旧配置（含显式写入的旧默认 lan:false）一次性迁移。
+const CURRENT_OPTIONS_REV: u32 = 1;
 
 fn default_port() -> u16 {
     8080
+}
+
+fn default_lan() -> bool {
+    true
+}
+
+fn default_desktop_config(
+    data_dir: String,
+    library: String,
+    install_root: String,
+) -> DesktopConfig {
+    DesktopConfig {
+        data_dir,
+        library,
+        port: default_port(),
+        autostart: false,
+        lan: default_lan(),
+        https: false,
+        prevent_sleep: false,
+        install_root,
+        options_rev: CURRENT_OPTIONS_REV,
+    }
+}
+
+/// 旧版配置在保存时会显式落盘 `"lan": false`（当时默认关闭），仅靠 serde
+/// default 无法让升级用户吃到新默认值。这里按 options_rev 做一次性迁移：
+/// 只迁移一次并把 options_rev 落盘，之后用户在托盘关闭会持久保留为 false。
+fn migrate_config_options(mut cfg: DesktopConfig) -> (DesktopConfig, bool) {
+    if cfg.options_rev < 1 {
+        cfg.lan = default_lan();
+        cfg.options_rev = CURRENT_OPTIONS_REV;
+        return (cfg, true);
+    }
+    (cfg, false)
 }
 
 struct BackendProc {
@@ -69,6 +116,7 @@ struct AppState {
     starting: AtomicBool,
     quitting: AtomicBool,
     reader_seq: AtomicUsize,
+    preview_seq: AtomicUsize,
 }
 
 /// 安装根目录：Windows 是壳 exe 所在目录；macOS 是 app 包的 Contents/Resources
@@ -165,26 +213,88 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("desktop.json"))
 }
 
+fn install_root_string() -> String {
+    install_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Windows 路径不区分大小写；末尾分隔符与首尾空白不影响比较。
+fn same_path(left: &str, right: &str) -> bool {
+    fn norm(value: &str) -> String {
+        let trimmed = value.trim().trim_end_matches(|c| c == '\\' || c == '/');
+        if cfg!(windows) {
+            trimmed.to_lowercase()
+        } else {
+            trimmed.to_string()
+        }
+    }
+    let (a, b) = (norm(left), norm(right));
+    !a.is_empty() && a == b
+}
+
+/// 配置按 Tauri identifier 存放在用户目录，和安装位置无关：换目录安装后旧配置
+/// 仍会命中，并把后端拉到上一个安装的数据目录（新安装的 data 因此是空的）。
+/// 这里用安装根目录 + 本安装的默认路径判定配置归属；不属于本次安装就重建，
+/// 保证首启向导和后端使用的都是安装目录下的 {app}\data、{app}\library。
+fn reconcile_config(
+    mut cfg: DesktopConfig,
+    install_root: &str,
+    default_data: &str,
+    default_library: &str,
+) -> (DesktopConfig, bool) {
+    // 路径本来就是本安装默认值：只补记安装根目录（兼容无 installRoot 的旧配置）。
+    if same_path(&cfg.data_dir, default_data) && same_path(&cfg.library, default_library) {
+        cfg.install_root = install_root.to_string();
+        return (cfg, true);
+    }
+    // 同一安装目录下保留用户自定义路径。
+    if same_path(&cfg.install_root, install_root) {
+        return (cfg, true);
+    }
+    (
+        DesktopConfig {
+            data_dir: default_data.to_string(),
+            library: default_library.to_string(),
+            port: cfg.port,
+            autostart: cfg.autostart,
+            lan: cfg.lan,
+            https: cfg.https,
+            prevent_sleep: cfg.prevent_sleep,
+            install_root: install_root.to_string(),
+            options_rev: cfg.options_rev,
+        },
+        false,
+    )
+}
+
 /// 读配置；环境变量（MYBOOKS_DATA_DIR / MYBOOKS_LIBRARY / MYBOOKS_PORT）可覆盖，
 /// 便于开发期直接 `cargo run` 而不走首启向导。
 fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
     let path = config_path(app)?;
-    let mut cfg = if path.is_file() {
+    let install_root = install_root_string();
+    let default_data = default_data_dir();
+    let default_library = default_library();
+    let loaded = if path.is_file() {
         let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
         serde_json::from_str::<DesktopConfig>(&text).ok()
     } else {
         None
     };
-    let mut configured = cfg.is_some();
-    let mut base = cfg.take().unwrap_or_else(|| DesktopConfig {
-        data_dir: default_data_dir(),
-        library: default_library(),
-        port: default_port(),
-        autostart: false,
-        lan: false,
-        https: false,
-        prevent_sleep: false,
-    });
+    let mut configured = loaded.is_some();
+    let mut base = match loaded {
+        Some(existing) => {
+            let (cfg, usable) =
+                reconcile_config(existing, &install_root, &default_data, &default_library);
+            configured = usable;
+            let (cfg, migrated) = migrate_config_options(cfg);
+            if configured && migrated {
+                let _ = save_config(app, &cfg);
+            }
+            cfg
+        }
+        None => default_desktop_config(default_data, default_library, install_root),
+    };
     if let Ok(v) = std::env::var("MYBOOKS_DATA_DIR") {
         if !v.trim().is_empty() {
             base.data_dir = v;
@@ -202,16 +312,17 @@ fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
             base.port = p;
         }
     }
-    cfg = Some(base);
-    Ok(if configured { cfg } else { None })
+    Ok(if configured { Some(base) } else { None })
 }
 
 fn save_config(app: &AppHandle, cfg: &DesktopConfig) -> Result<(), String> {
+    let mut cfg = cfg.clone();
+    cfg.install_root = install_root_string();
     let path = config_path(app)?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("创建配置目录失败: {e}"))?;
     }
-    let text = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     fs::write(&path, text).map_err(|e| format!("写配置失败: {e}"))
 }
 
@@ -490,6 +601,277 @@ fn is_reader_url(url: &Url) -> bool {
     local && is_reader_path(url.path())
 }
 
+/// 可预览的后端裸资源：`/get/*` 封面/缩略图等图片或提取内容。
+/// `/api/*` 下载、OPDS、WebDAV 等仍走主窗口导航，避免附件在预览窗口里变空白页。
+fn is_preview_asset_path(path: &str) -> bool {
+    path.starts_with("/get/")
+}
+
+fn is_preview_url(url: &Url) -> bool {
+    let scheme = url.scheme();
+    if scheme != "http" && scheme != "https" {
+        return false;
+    }
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    let local = host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]";
+    local && is_preview_asset_path(url.path())
+}
+
+/// 下载完成后在系统文件管理器里展示的位置。
+#[derive(Debug, PartialEq, Eq)]
+enum RevealTarget {
+    File(PathBuf),
+    Dir(PathBuf),
+}
+
+/// 文件还在时选中文件本身；文件被移走/改名后回退到仍存在的父目录。
+fn reveal_target(path: &Path) -> Option<RevealTarget> {
+    if path.is_file() {
+        return Some(RevealTarget::File(path.to_path_buf()));
+    }
+    if path.is_dir() {
+        return Some(RevealTarget::Dir(path.to_path_buf()));
+    }
+    path.parent()
+        .filter(|dir| !dir.as_os_str().is_empty() && dir.is_dir())
+        .map(|dir| RevealTarget::Dir(dir.to_path_buf()))
+}
+
+#[cfg(target_os = "windows")]
+fn explorer_path_text(path: &Path) -> std::io::Result<String> {
+    let text = path.display().to_string();
+    if text.contains('"') || text.contains('\r') || text.contains('\n') {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "路径包含无法安全传给 Explorer 的字符",
+        ));
+    }
+    Ok(text)
+}
+
+#[cfg(target_os = "windows")]
+fn explorer_quoted_arg(path: &Path) -> std::io::Result<String> {
+    Ok(format!("\"{}\"", explorer_path_text(path)?))
+}
+
+#[cfg(target_os = "windows")]
+fn explorer_dir_arg(path: &Path) -> std::io::Result<String> {
+    let text = explorer_path_text(path)?;
+    // 盘符根目录（C:\）放进引号会以 `\"` 结尾，Explorer 可能解析成转义引号；
+    // 它不含逗号/空格，直接传原文。其他目录去掉尾部反斜杠再引用。
+    if text.len() == 3 && text.ends_with(":\\") {
+        return Ok(text);
+    }
+    Ok(format!("\"{}\"", text.trim_end_matches('\\')))
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = Command::new("explorer.exe");
+    match target {
+        RevealTarget::File(path) => {
+            // explorer 用自己的命令行解析：/select 必须紧跟带引号的路径。
+            cmd.raw_arg(format!("/select,{}", explorer_quoted_arg(path)?));
+        }
+        RevealTarget::Dir(dir) => {
+            // 不带引号的目录路径会被 Explorer 在逗号/等号处拆分。
+            cmd.raw_arg(explorer_dir_arg(dir)?);
+        }
+    }
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+}
+
+#[cfg(target_os = "macos")]
+fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
+    let mut cmd = Command::new("open");
+    match target {
+        RevealTarget::File(path) => {
+            cmd.arg("-R").arg(path);
+        }
+        RevealTarget::Dir(dir) => {
+            cmd.arg(dir);
+        }
+    }
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let _ = child.wait();
+    Ok(())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
+    // xdg-open 只能打开目录，不能在文件管理器里选中文件。
+    let dir = match target {
+        RevealTarget::Dir(dir) => dir,
+        RevealTarget::File(path) => path.parent().unwrap_or(path),
+    };
+    let mut child = Command::new("xdg-open")
+        .arg(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let _ = child.wait();
+    Ok(())
+}
+
+/// 一笔已记录、等待 Finished 的下载。
+struct PendingDownload {
+    label: String,
+    path: PathBuf,
+    at: Instant,
+}
+
+/// 按 URL 记录 Requested 的落盘路径，并在 Finished 时只消费一份对应记录。
+///
+/// Linux 的 WebKitGTK 共享一个 WebContext：每个挂过 on_download 的 webview 都会在
+/// 同一 context 上追加下载回调。decide-destination 是 true-handled 信号，Requested
+/// 只由最先注册的窗口（main，隐藏到托盘时一直存在）收到；Finished 则会对每个仍
+/// 打开的窗口各触发一次。记录里保存窗口 label，Finished 只消费 label 匹配的记录，
+/// 让一次下载只打开一次文件管理器。macOS 的 Finished 拿不到路径（平台限制），靠
+/// 这里记录的 path 兜底。
+struct DownloadTracker {
+    pending: HashMap<String, VecDeque<PendingDownload>>,
+}
+
+const PENDING_DOWNLOAD_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+
+impl DownloadTracker {
+    fn new() -> Self {
+        Self {
+            pending: HashMap::new(),
+        }
+    }
+
+    fn prune(&mut self, now: Instant) {
+        self.pending.retain(|_, queue| {
+            queue.retain(|entry| now.saturating_duration_since(entry.at) < PENDING_DOWNLOAD_TTL);
+            !queue.is_empty()
+        });
+    }
+
+    fn requested(&mut self, label: &str, url: &str, path: &Path) {
+        let now = Instant::now();
+        self.prune(now);
+        let queue = self.pending.entry(url.to_string()).or_default();
+        queue.push_back(PendingDownload {
+            label: label.to_string(),
+            path: path.to_path_buf(),
+            at: now,
+        });
+    }
+
+    /// 返回本次 Finished 需要打开查看的路径；重复/非匹配窗口的 Finished 返回 None。
+    fn finished(
+        &mut self,
+        label: &str,
+        url: &str,
+        path: Option<PathBuf>,
+        success: bool,
+    ) -> Option<PathBuf> {
+        self.prune(Instant::now());
+        let queue = self.pending.get_mut(url)?;
+        let candidates: Vec<usize> = queue
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.label == label)
+            .map(|(index, _)| index)
+            .collect();
+        if candidates.is_empty() {
+            return None;
+        }
+        let chosen = if let Some(event_path) = path.as_deref() {
+            candidates
+                .iter()
+                .copied()
+                .find(|&index| queue[index].path.as_path() == event_path)
+                .unwrap_or(candidates[0])
+        } else if candidates.len() == 1 {
+            candidates[0]
+        } else if success {
+            // macOS Finished 没有 path：同窗口同 URL 并发时优先挑已落盘的那笔。
+            candidates
+                .iter()
+                .copied()
+                .find(|&index| queue[index].path.is_file())
+                .unwrap_or(candidates[0])
+        } else {
+            // 失败事件不会生成文件：优先移除未落盘的记录，避免误删成功那笔。
+            candidates
+                .iter()
+                .copied()
+                .find(|&index| !queue[index].path.is_file())
+                .unwrap_or(candidates[0])
+        };
+        let record = match queue.remove(chosen) {
+            Some(record) => record,
+            None => return None,
+        };
+        if queue.is_empty() {
+            self.pending.remove(url);
+        }
+        if !success {
+            return None;
+        }
+        Some(path.unwrap_or(record.path))
+    }
+}
+
+fn download_tracker() -> &'static Mutex<DownloadTracker> {
+    static TRACKER: OnceLock<Mutex<DownloadTracker>> = OnceLock::new();
+    TRACKER.get_or_init(|| Mutex::new(DownloadTracker::new()))
+}
+
+fn reveal_downloaded_file(path: PathBuf) {
+    let spawned = std::thread::Builder::new()
+        .name("mybooks-reveal-download".into())
+        .spawn(move || {
+            let Some(target) = reveal_target(&path) else {
+                eprintln!("[download] 找不到下载文件或其目录: {}", path.display());
+                return;
+            };
+            if let Err(err) = spawn_reveal(&target) {
+                eprintln!("[download] 打开下载目录失败 ({}): {err}", path.display());
+            }
+        });
+    if let Err(err) = spawned {
+        eprintln!("[download] 启动打开下载目录线程失败: {err}");
+    }
+}
+
+/// 桌面壳统一下载处理：保持 wry/WebView 默认落盘路径（系统下载目录），
+/// 下载成功后在资源管理器中打开文件所在目录方便查看。
+fn handle_download_event(webview_label: &str, event: tauri::webview::DownloadEvent<'_>) -> bool {
+    use tauri::webview::DownloadEvent;
+    match event {
+        DownloadEvent::Requested { url, destination } => {
+            if let Ok(mut tracker) = download_tracker().lock() {
+                tracker.requested(webview_label, url.as_str(), destination);
+            }
+            true
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            let saved = download_tracker().lock().ok().and_then(|mut tracker| {
+                tracker.finished(webview_label, url.as_str(), path, success)
+            });
+            if let Some(saved) = saved {
+                reveal_downloaded_file(saved);
+            }
+            true
+        }
+        // non_exhaustive：未来新增事件默认放行。
+        _ => true,
+    }
+}
+
 /// 主窗口只允许加载 Tauri 自身页面和当前后端的两个端口；其他 loopback 端口
 /// 交给系统浏览器，避免本地服务页面拿到主窗口的 remote ACL。
 fn is_allowed_main_url(app: &AppHandle, url: &Url) -> bool {
@@ -518,9 +900,13 @@ fn is_allowed_main_url(app: &AppHandle, url: &Url) -> bool {
     false
 }
 
-fn close_reader_windows(app: &AppHandle) {
+fn is_backend_window_label(label: &str) -> bool {
+    label.starts_with("reader-") || label.starts_with("preview-")
+}
+
+fn close_backend_windows(app: &AppHandle) {
     for (label, window) in app.webview_windows() {
-        if label.starts_with("reader-") {
+        if is_backend_window_label(&label) {
             let _ = window.close();
         }
     }
@@ -550,6 +936,7 @@ fn open_reader_window(app: &AppHandle, url: Url) {
     .inner_size(1180.0, 860.0)
     .min_inner_size(720.0, 560.0)
     .center()
+    .initialization_script_for_all_frames(READER_INIT_SCRIPT)
     .on_new_window(move |url, _features| {
         let host = url.host_str().unwrap_or("").to_ascii_lowercase();
         let internal = host == "127.0.0.1" || host == "localhost" || url.scheme() == "tauri";
@@ -573,7 +960,8 @@ fn open_reader_window(app: &AppHandle, url: Url) {
             }
         }
         true
-    });
+    })
+    .on_download(|webview, event| handle_download_event(webview.label(), event));
     #[cfg(windows)]
     {
         builder = builder.additional_browser_args(WEBVIEW_ARGS);
@@ -588,6 +976,74 @@ fn open_reader_window(app: &AppHandle, url: Url) {
         }
         Err(err) => eprintln!("[reader] 打开阅读窗口失败: {err}"),
     }
+}
+
+fn open_preview_window(app: &AppHandle, url: Url) {
+    let state = app.state::<AppState>();
+    let seq = state.preview_seq.fetch_add(1, Ordering::SeqCst) + 1;
+    let label = format!("preview-{seq}");
+    let nav_app = app.clone();
+    let new_window_app = app.clone();
+    let mut builder = tauri::WebviewWindowBuilder::new(
+        app,
+        &label,
+        tauri::WebviewUrl::External(url),
+    )
+    .title("MyBooks 预览")
+    .inner_size(900.0, 820.0)
+    .min_inner_size(480.0, 360.0)
+    .center()
+    .on_new_window(move |url, _features| handle_new_window(&new_window_app, url))
+    .on_navigation(move |url| {
+        // 预览窗口只展示当前后端的资源；外链交给系统浏览器，其他 scheme 一律拒绝。
+        if url.scheme() == "http" || url.scheme() == "https" {
+            if is_allowed_main_url(&nav_app, url) {
+                return true;
+            }
+            open_external_url(url.as_str());
+        }
+        false
+    })
+    .on_download(|webview, event| handle_download_event(webview.label(), event));
+    #[cfg(windows)]
+    {
+        builder = builder.additional_browser_args(WEBVIEW_ARGS);
+    }
+    if let Some(dir) = webview_data_dir() {
+        builder = builder.data_directory(dir);
+    }
+    match builder.build() {
+        Ok(window) => {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        Err(err) => eprintln!("[preview] 打开预览窗口失败: {err}"),
+    }
+}
+
+/// 新窗口请求统一分发：阅读器→阅读窗口，`/get/*` 裸资源→预览窗口，
+/// 其他本机前端页面→主窗口导航，外链→系统浏览器。
+fn handle_new_window(app: &AppHandle, url: Url) -> tauri::webview::NewWindowResponse<Wry> {
+    if is_reader_url(&url) {
+        let app = app.clone();
+        std::thread::spawn(move || open_reader_window(&app, url));
+        return tauri::webview::NewWindowResponse::Deny;
+    }
+    if is_allowed_main_url(app, &url) {
+        if is_preview_url(&url) {
+            let app = app.clone();
+            std::thread::spawn(move || open_preview_window(&app, url));
+            return tauri::webview::NewWindowResponse::Deny;
+        }
+        if let Some(win) = app.get_webview_window("main") {
+            let _ = win.navigate(url.clone());
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+    } else {
+        open_external_url(url.as_str());
+    }
+    tauri::webview::NewWindowResponse::Deny
 }
 
 fn start_backend_blocking(app: &AppHandle) -> Result<u16, String> {
@@ -605,9 +1061,9 @@ fn start_backend_blocking(app: &AppHandle) -> Result<u16, String> {
         {
             let old = state.backend.lock().unwrap().take();
             if let Some(mut old) = old {
-                // 阅读器窗口依赖旧后端端口/会话；重启前后统一关闭，避免留下断连窗口。
+                // 阅读器/预览窗口依赖旧后端端口/会话；重启前后统一关闭，避免留下断连窗口。
                 // 先释放 backend 锁：window.close 会回主线程，主线程导航时也要拿这把锁。
-                close_reader_windows(app);
+                close_backend_windows(app);
                 stop_backend(&mut old);
             }
         }
@@ -812,7 +1268,13 @@ fn build_tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let open = MenuItem::with_id(app, "open", "打开主界面", true, None::<&str>)?;
     let browser = MenuItem::with_id(app, "browser", "在浏览器打开", true, None::<&str>)?;
     let lan = CheckMenuItem::with_id(
-        app, "toggle_lan", "允许局域网访问", true, flag(|c| c.lan), None::<&str>)?;
+        app,
+        "toggle_lan",
+        "允许局域网访问",
+        true,
+        cfg.as_ref().map(|c| c.lan).unwrap_or_else(default_lan),
+        None::<&str>,
+    )?;
     let https = CheckMenuItem::with_id(
         app, "toggle_https", "启用 HTTPS", true, flag(|c| c.https), None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
@@ -933,7 +1395,7 @@ fn get_bootstrap(app: AppHandle) -> serde_json::Value {
         "library": cfg.as_ref().map(|c| c.library.clone()).unwrap_or_else(default_library),
         "port": cfg.as_ref().map(|c| c.port).unwrap_or_else(default_port),
         "autostart": cfg.as_ref().map(|c| c.autostart).unwrap_or(false),
-        "lan": cfg.as_ref().map(|c| c.lan).unwrap_or(false),
+        "lan": cfg.as_ref().map(|c| c.lan).unwrap_or_else(default_lan),
         "https": cfg.as_ref().map(|c| c.https).unwrap_or(false),
         "preventSleep": cfg.as_ref().map(|c| c.prevent_sleep).unwrap_or(false),
         "running": running,
@@ -983,6 +1445,8 @@ fn save_setup(
         lan,
         https,
         prevent_sleep,
+        install_root: install_root_string(),
+        options_rev: CURRENT_OPTIONS_REV,
     };
     fs::create_dir_all(&cfg.data_dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
     save_config(&app, &cfg)?;
@@ -1036,6 +1500,12 @@ fn quit_app_command(app: AppHandle) {
 /// 脚本源文件独立放在 `desktop/src/desktop-init.js`，便于浏览器侧单测。
 const PAGE_INIT_SCRIPT: &str = include_str!("../../src/desktop-init.js");
 
+/// 注入到阅读器窗口的所有 frame：F11 / Alt+Enter 切换全屏。静态导出的
+/// MyReader 是 web 构建，自身只保留了 Tauri 平台的全屏分支；这里用 HTML5
+/// Fullscreen（Windows 由 wry 同步成原生无边框窗口，macOS/Linux 交给系统
+/// WebView）。全 frame 注入是为了让焦点在 EPUB 正文 iframe 里时也能生效。
+const READER_INIT_SCRIPT: &str = include_str!("../../src/reader-init.js");
+
 
 fn main() {
     tauri::Builder::default()        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -1080,27 +1550,13 @@ fn main() {
             }
             let window = builder
                 .on_new_window(move |url, _features| {
-                    // mybooks 前端大量 target="_blank"（书籍详情/阅读器/OPDS 说明等）。
+                    // mybooks 前端大量 target="_blank"（书籍详情/阅读器/封面等）。
                     // WebView2/Tauri 默认 Deny 新窗口 → 点击毫无反应。这里：
                     //  - 阅读器 URL → 独立阅读窗口
-                    //  - 其他本机后端 URL → 在主窗口导航
+                    //  - /get/* 裸资源（封面图/缩略图等）→ 独立预览窗口
+                    //  - 其他本机前端页面 URL → 在主窗口导航
                     //  - 外链 → 系统默认浏览器
-                    if is_reader_url(&url) {
-                        let app = nav_app.clone();
-                        std::thread::spawn(move || open_reader_window(&app, url));
-                        return tauri::webview::NewWindowResponse::Deny;
-                    }
-                    let internal = is_allowed_main_url(&nav_app, &url);
-                    if internal {
-                        if let Some(win) = nav_app.get_webview_window("main") {
-                            let _ = win.navigate(url.clone());
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
-                    } else {
-                        open_external_url(url.as_str());
-                    }
-                    tauri::webview::NewWindowResponse::Deny
+                    handle_new_window(&nav_app, url)
                 })
                 // 无 target=_blank 的阅读链接（例如 @click 直接 location.href）
                 // 也会在这里被拦下，改成新窗口。
@@ -1122,6 +1578,7 @@ fn main() {
                     }
                     true
                 })
+                .on_download(|webview, event| handle_download_event(webview.label(), event))
                 .build()?;
             eprintln!("[setup] loading config");
             let loaded = match load_config(&handle) {
@@ -1168,6 +1625,20 @@ fn main() {
 mod tests {
     use super::*;
 
+    fn desktop_config(data_dir: &str, library: &str, install_root: &str) -> DesktopConfig {
+        DesktopConfig {
+            data_dir: data_dir.to_string(),
+            library: library.to_string(),
+            port: 8080,
+            autostart: false,
+            lan: false,
+            https: false,
+            prevent_sleep: false,
+            install_root: install_root.to_string(),
+            options_rev: CURRENT_OPTIONS_REV,
+        }
+    }
+
     #[test]
     fn reader_paths_are_detected() {
         assert!(is_reader_path("/read/1"));
@@ -1186,5 +1657,278 @@ mod tests {
         assert!(!is_reader_url(&lan));
         let external = Url::parse("https://example.com/read/1").unwrap();
         assert!(!is_reader_url(&external));
+    }
+
+    #[test]
+    fn preview_asset_paths_are_get_assets_only() {
+        assert!(is_preview_asset_path("/get/cover/1.jpg"));
+        assert!(is_preview_asset_path("/get/thumb_240_320/1.jpg"));
+        assert!(is_preview_asset_path("/get/pcover?url=x"));
+        assert!(!is_preview_asset_path("/api/book/1.epub"));
+        assert!(!is_preview_asset_path("/opds"));
+        assert!(!is_preview_asset_path("/webdav/"));
+        assert!(!is_preview_asset_path("/read/1"));
+        assert!(!is_preview_asset_path("/book/1"));
+        assert!(!is_preview_asset_path("/admin/books"));
+    }
+
+    #[test]
+    fn backend_windows_cover_reader_and_preview_labels() {
+        assert!(is_backend_window_label("reader-1"));
+        assert!(is_backend_window_label("preview-2"));
+        assert!(!is_backend_window_label("main"));
+    }
+
+    #[test]
+    fn preview_urls_are_loopback_assets_only() {
+        let cover = Url::parse("http://127.0.0.1:8080/get/cover/1.jpg").unwrap();
+        assert!(is_preview_url(&cover));
+        let lan = Url::parse("http://192.168.1.10:8080/get/cover/1.jpg").unwrap();
+        assert!(!is_preview_url(&lan));
+        let external = Url::parse("https://example.com/get/cover/1.jpg").unwrap();
+        assert!(!is_preview_url(&external));
+        let page = Url::parse("http://127.0.0.1:8080/book/1").unwrap();
+        assert!(!is_preview_url(&page));
+        let tauri = Url::parse("tauri://localhost/get/cover/1.jpg").unwrap();
+        assert!(!is_preview_url(&tauri));
+    }
+
+    // 换目录安装后，旧安装留下的配置不能继续生效（否则后端仍读写旧数据目录）。
+    #[test]
+    fn config_from_previous_install_is_rebuilt() {
+        let (cfg, usable) = reconcile_config(
+            desktop_config("C:\\Old\\data", "C:\\Old\\library", ""),
+            "D:\\New",
+            "D:\\New\\data",
+            "D:\\New\\library",
+        );
+        assert!(!usable);
+        assert_eq!(cfg.data_dir, "D:\\New\\data");
+        assert_eq!(cfg.library, "D:\\New\\library");
+        assert_eq!(cfg.install_root, "D:\\New");
+        assert_eq!(cfg.port, 8080);
+        // 重建只换安装路径，旧配置里的选项值保留
+        assert!(!cfg.lan);
+        assert!(!cfg.https);
+    }
+
+    // 旧版本配置没有 installRoot，但路径正好是本安装默认值：原地升级，保留配置。
+    #[test]
+    fn legacy_config_at_same_default_paths_is_kept() {
+        let (cfg, usable) = reconcile_config(
+            desktop_config("D:\\New\\data\\", "D:\\New\\library", ""),
+            "D:\\New",
+            "D:\\New\\data",
+            "D:\\New\\library",
+        );
+        assert!(usable);
+        assert_eq!(cfg.install_root, "D:\\New");
+    }
+
+    // 同一安装目录下的自定义路径保留（installRoot 匹配）。
+    #[test]
+    fn same_install_keeps_custom_paths() {
+        let (cfg, usable) = reconcile_config(
+            desktop_config("E:\\Books\\data", "E:\\Books\\library", "D:\\New"),
+            "D:\\New",
+            "D:\\New\\data",
+            "D:\\New\\library",
+        );
+        assert!(usable);
+        assert_eq!(cfg.data_dir, "E:\\Books\\data");
+        assert_eq!(cfg.library, "E:\\Books\\library");
+    }
+
+    // 新安装默认允许局域网访问（手机/平板直接可打开）。
+    #[test]
+    fn new_config_enables_lan_by_default() {
+        let cfg = default_desktop_config(
+            "D:\\data".into(),
+            "D:\\lib".into(),
+            "D:\\app".into(),
+        );
+        assert!(cfg.lan);
+        assert_eq!(cfg.port, 8080);
+        assert!(!cfg.https);
+    }
+
+    // 旧配置没有 lan 字段：按新默认值开启；旧配置里的显式 false 由版本迁移一次性开启。
+    #[test]
+    fn missing_lan_field_defaults_enabled_and_explicit_false_kept() {
+        let missing: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib"}"#,
+        )
+        .unwrap();
+        assert!(missing.lan);
+        assert_eq!(missing.port, 8080);
+        let off: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false}"#,
+        )
+        .unwrap();
+        assert!(!off.lan);
+        assert_eq!(off.options_rev, 0);
+    }
+
+    #[test]
+    fn legacy_lan_false_is_migrated_once_and_later_opt_out_persists() {
+        let old: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false}"#,
+        )
+        .unwrap();
+        let (migrated, changed) = migrate_config_options(old);
+        assert!(changed);
+        assert!(migrated.lan);
+        assert_eq!(migrated.options_rev, CURRENT_OPTIONS_REV);
+
+        // 迁移后用户再关闭 LAN：optionsRev=1，后续启动保持关闭
+        let off: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false,"optionsRev":1}"#,
+        )
+        .unwrap();
+        let (kept, changed) = migrate_config_options(off);
+        assert!(!changed);
+        assert!(!kept.lan);
+        assert_eq!(kept.options_rev, CURRENT_OPTIONS_REV);
+    }
+
+    struct TempTestDir(PathBuf);
+
+    impl Drop for TempTestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn reveal_target_prefers_file_then_parent_directory() {
+        let exe_dir = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        let guard = TempTestDir(exe_dir.join(format!(
+            "mybooks-reveal-test-{}",
+            std::process::id()
+        )));
+        let base = &guard.0;
+        let _ = std::fs::remove_dir_all(base);
+        std::fs::create_dir_all(base).unwrap();
+        let file = base.join("book.epub");
+        std::fs::write(&file, b"epub").unwrap();
+
+        assert_eq!(reveal_target(&file), Some(RevealTarget::File(file.clone())));
+        // 下载文件被移走后回退到仍存在的下载目录
+        assert_eq!(
+            reveal_target(&base.join("missing.epub")),
+            Some(RevealTarget::Dir(base.clone()))
+        );
+        assert_eq!(reveal_target(base), Some(RevealTarget::Dir(base.clone())));
+        assert_eq!(reveal_target(&base.join("gone").join("book.epub")), None);
+    }
+
+    #[test]
+    fn tracker_reveals_once_for_requesting_window_only() {
+        let mut tracker = DownloadTracker::new();
+        let url = "http://127.0.0.1:8080/api/book/1.epub?dl=a";
+        let path = PathBuf::from(r"C:\Users\test\Downloads\book.epub");
+        tracker.requested("main", url, &path);
+
+        // Linux 共享 WebContext：其他已打开窗口的 Finished 不得重复触发或消费记录
+        assert_eq!(
+            tracker.finished("reader-1", url, Some(path.clone()), true),
+            None
+        );
+        assert_eq!(tracker.finished("preview-1", url, None, true), None);
+        // macOS Finished 没有 path，用记录兜底；随后重复 Finished 无动作
+        assert_eq!(tracker.finished("main", url, None, true), Some(path.clone()));
+        assert_eq!(tracker.finished("main", url, Some(path), true), None);
+    }
+
+    #[test]
+    fn tracker_queues_same_url_and_drops_failed_downloads() {
+        let mut tracker = DownloadTracker::new();
+        let url = "http://127.0.0.1:8080/api/book/2.epub?dl=b";
+        let first = PathBuf::from(r"C:\Users\test\Downloads\book.epub");
+        let second = PathBuf::from(r"C:\Users\test\Downloads\book (1).epub");
+        tracker.requested("main", url, &first);
+        tracker.requested("main", url, &second);
+        assert_eq!(tracker.finished("main", url, None, true), Some(first.clone()));
+        assert_eq!(
+            tracker.finished("main", url, Some(second.clone()), true),
+            Some(second.clone())
+        );
+        // 不同窗口 label 的同 URL 下载按窗口标签匹配，不会错拿别的窗口的队列项
+        tracker.requested("main", url, &first);
+        tracker.requested("reader-1", url, &second);
+        assert_eq!(
+            tracker.finished("reader-1", url, None, true),
+            Some(second.clone())
+        );
+        assert_eq!(
+            tracker.finished("main", url, Some(first.clone()), true),
+            Some(first)
+        );
+        // 失败事件消费记录但不触发打开
+        tracker.requested("main", url, &second);
+        assert_eq!(tracker.finished("main", url, None, false), None);
+        assert_eq!(tracker.finished("main", url, Some(second), true), None);
+    }
+
+    #[test]
+    fn tracker_ignores_expired_records() {
+        let mut tracker = DownloadTracker::new();
+        let url = "http://127.0.0.1:8080/api/book/3.epub?dl=c";
+        let path = PathBuf::from(r"C:\Users\test\Downloads\book.epub");
+        tracker.requested("main", url, &path);
+        for entry in tracker.pending.get_mut(url).unwrap() {
+            entry.at = Instant::now() - PENDING_DOWNLOAD_TTL - Duration::from_secs(1);
+        }
+        assert_eq!(tracker.finished("main", url, Some(path), true), None);
+        assert!(tracker.pending.is_empty());
+    }
+
+    #[test]
+    fn tracker_macos_out_of_order_same_window_uses_landed_file() {
+        let exe_dir = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        let guard = TempTestDir(exe_dir.join(format!(
+            "mybooks-tracker-test-{}",
+            std::process::id()
+        )));
+        let _ = std::fs::remove_dir_all(&guard.0);
+        std::fs::create_dir_all(&guard.0).unwrap();
+        let landed = guard.0.join("book (1).epub");
+        std::fs::write(&landed, b"epub").unwrap();
+        let missing = guard.0.join("book.epub");
+
+        let mut tracker = DownloadTracker::new();
+        let url = "http://127.0.0.1:8080/api/book/4.epub?dl=d";
+        tracker.requested("main", url, &missing);
+        tracker.requested("main", url, &landed);
+        // macOS Finished 恒无 path：先失败的那笔应消费未落盘记录，不误删成功记录
+        assert_eq!(tracker.finished("main", url, None, false), None);
+        assert_eq!(tracker.finished("main", url, None, true), Some(landed));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_explorer_args_quote_paths() {
+        assert_eq!(
+            explorer_quoted_arg(Path::new("C:\\Users\\a b\\book.epub")).unwrap(),
+            "\"C:\\Users\\a b\\book.epub\""
+        );
+        assert_eq!(explorer_dir_arg(Path::new("C:\\")).unwrap(), "C:\\");
+        assert_eq!(
+            explorer_dir_arg(Path::new("\\\\server\\share\\")).unwrap(),
+            "\"\\\\server\\share\""
+        );
+        assert_eq!(
+            explorer_dir_arg(Path::new("D:\\Books, 2026")).unwrap(),
+            "\"D:\\Books, 2026\""
+        );
+        assert!(explorer_dir_arg(Path::new("D:\\bad\"name")).is_err());
     }
 }

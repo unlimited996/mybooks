@@ -13,6 +13,7 @@ from urllib.parse import urlparse, unquote
 
 from webserver.services import AsyncService
 from webserver.services.autofill import AutoFillService
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.services.resource_service import AUTHOR_AVATAR_DIR
 from webserver import loader, utils
 from webserver.version import VERSION
@@ -164,6 +165,7 @@ class BookBarnClient:
             "platform": get_os() + "-" + get_arch()
         }
         result = None
+        logging.info(f"[检查]Checking latest release with params: {params}")
         try:
             response = requests.get(self.HOST_BASE + self.CHECK_LATEST_RELEASE_API,
                                     headers=self.headers,
@@ -242,32 +244,40 @@ class BookBarnClient:
             "token": token,
             "configKey": "resources"
         }
+        url = self.HOST_BASE + self.GET_CONFIG_API
+        start = time.time()
         try:
-            response = requests.get(self.HOST_BASE + self.GET_CONFIG_API,
+            response = requests.get(url,
                                     headers=self.headers,
                                     params=params,
                                     timeout=30,
                                     verify=True)
         except Exception as e:
-            logging.error(f"Exception occurred while getting resource list: {str(e)}")
+            logging.exception("[BARN][Resources] request failed url=%s elapsed=%.2fs error=%s", url, time.time() - start, e)
             return None
 
         if response.status_code == 200:
-            data = response.json().get("data")
+            try:
+                payload = response.json()
+            except Exception as e:
+                logging.error("[BARN][Resources] invalid json: %s body=%s", e, response.text[:300])
+                return None
+            data = payload.get("data")
             if data:
                 try:
                     array_data = json.loads(data)
                     if isinstance(array_data, list):
                         data = array_data
                 except Exception as e:
-                    logging.error(f"Failed to parse resource list: {str(e)}")
+                    logging.error("[BARN][Resources] failed to parse resource list: %s data=%s", e, str(data)[:300])
             if data is not None:
+                logging.info("[BARN][Resources] parsed count=%d", len(data) if isinstance(data, (list, dict)) else 0)
                 return data
             else:
-                logging.warning("No data found in the response.")
+                logging.warning("[BARN][Resources] no data in response body=%s", response.text[:300])
                 return None
         else:
-            logging.error(f"Failed to get resource list: {response.status_code} - {response.text}")
+            logging.error("[BARN][Resources] failed status=%s body=%s", response.status_code, response.text[:300])
             return None
 
     def download_file(self, token, download_url, book_id, filename, filesize):
@@ -454,6 +464,22 @@ class BookBarnClient:
         return filename
 
 
+def release_notification_message(latest_release):
+    """构造管理员新版本通知文案；桌面版引导下载安装包而非重建容器。"""
+    is_desktop = (os.environ.get("MYBOOKS_DESKTOP") or "").strip().lower() in (
+        "1", "true", "yes", "on")
+    if is_desktop:
+        action = "请前往 GitHub Releases 下载新版本安装包。"
+    else:
+        action = "请重新构建容器以获取更新。"
+    return "有新版本发布: %s，发布日期: %s，更新内容: %s，%s" % (
+        latest_release.get("rev", ""),
+        latest_release.get("date", ""),
+        latest_release.get("notes", ""),
+        action,
+    )
+
+
 class BookBarnService(AsyncService):
     def __init__(self):
         self.client = BookBarnClient()
@@ -507,6 +533,10 @@ class BookBarnService(AsyncService):
             logging.warning("[BARN] failed to recover db session: %s", err)
 
     def _daily_check_once(self):
+        current_token = CONF.get("BOOKBARN_TOKEN", "")
+        if self.token != current_token:
+            self.token = current_token
+
         if self.checked_release_time is None or self.checked_release_time < time.time():
             self.checked_release_time = time.time() + 8 * 60 * 60
             latest_release = self.client.check_latest_release(self.token)
@@ -517,12 +547,15 @@ class BookBarnService(AsyncService):
                     self.get_admin_uids()
                 CONF[UPGRABLE_REVISION] = latest_release.get("rev", "")
                 if len(self.admin_uids) > 0:
-                    message = f"有新版本发布: {latest_release['rev']}，发布日期: {latest_release['date']}，\
-                                更新内容: {latest_release['notes']}，请重新构建容器以获取更新。"
+                    message = release_notification_message(latest_release)
                     self._notify(self.admin_uids, "info", message)
 
         if not CONF.get("ENABLE_BOOKBARN", False) or not CONF.get("ENABLE_RECEIVING_BOOKS", False):
             logging.info("[BARN]Not enabled bookbarn receiving")
+            return DAILY_CHECK_INTERVAL
+
+        if len(self.token) == 0:
+            logging.info("[BARN]Daily books checking, not set token")
             return DAILY_CHECK_INTERVAL
 
         if self.checked_day is not None:
@@ -530,13 +563,6 @@ class BookBarnService(AsyncService):
             if self.checked_day == today:
                 logging.info(f"[BARN] skip, had been checked today: {today}")
                 return DAILY_CHECK_INTERVAL
-
-        current_token = CONF.get("BOOKBARN_TOKEN", "")
-        if len(current_token) == 0:
-            logging.info("[BARN]Daily books checking, not set token")
-            return DAILY_CHECK_INTERVAL
-        if self.token != current_token:
-            self.token = current_token
 
         hour = int(CONF.get("BOOKBARN_COLLECTION_HOUR", 3))
         current_hour = datetime.datetime.now().hour
@@ -662,6 +688,8 @@ class BookBarnService(AsyncService):
             mi = get_metadata(stream, stream_type=fmt, use_libprs_metadata=True)
             mi.title = utils.super_strip(mi.title)
             mi.authors = [utils.super_strip(mi.author_sort)]
+            if getattr(mi, "comments", None):
+                mi.comments = sanitize_book_comments(mi.comments)
 
         logging.info("[BARN]upload mi.title = " + repr(mi.title))
         books = self.db.books_with_same_title(mi)
@@ -754,18 +782,9 @@ class BookBarnService(AsyncService):
 
     def sync_author(self, author_name, force=False):
         """从书栈拉取单个作者信息并写入本地 Authors 表，返回写入的 Authors 记录"""
-        if not CONF.get("ENABLE_BOOKBARN", False):
-            logging.info("[BARN] sync_author skipped, bookbarn is not enabled")
-            return None
         if not CONF.get("ENABLE_AUTHOR_INFO", False):
             logging.info("[BARN] not enable the author info feature")
             return None
-
-        current_token = CONF.get("BOOKBARN_TOKEN", "")
-        if not current_token:
-            logging.info("[BARN] sync_author skipped, bookbarn token is not set")
-            return None
-        self.token = current_token
 
         author = self.session.query(Authors).filter(Authors.name == author_name).first()
         if author is not None and not force:

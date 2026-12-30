@@ -7,13 +7,12 @@
 
 import logging
 import re
-import threading
-import time
 import traceback
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+from concurrent.futures import ThreadPoolExecutor
 from webserver.i18n import _
 
 from webserver import loader
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.image_helper import ImageHelper
 from webserver.constants import META_SELECTED_SOURCES
 from webserver.plugins.meta.douban import DoubanMetaPlugin, has_proper_book
@@ -23,6 +22,7 @@ from webserver.plugins.meta.calibre import CalibreMetaPlugin
 from webserver.plugins.meta.xhsd import XhsdMetaPlugin
 from webserver.plugins.meta.neodb import NeodbMetaPlugin
 from webserver.plugins.meta.ujxsw import UjxswMetaPlugin
+from webserver.utils import is_valid_isbn
 
 CONF = loader.get_settings()
 _PLUGIN_CLASSES = [DoubanMetaPlugin, DoubanV2MetaPlugin, BaikeMetaPlugin, CalibreMetaPlugin, NeodbMetaPlugin, UjxswMetaPlugin]
@@ -34,109 +34,14 @@ class BookSearch:
 
     _search_executor = None
 
-    # 短时结果缓存：refer 页、AI 补全、自动刮削都会用同一本书名+ISBN 触发检索，
-    # 没有缓存时各自打一遍所有信息源（冷启动 10s+），既有重复请求也有一致性问题。
-    # 空结果不缓存，避免一次网络抖动把书“记成查不到”。
-    _cache_max_entries = 200
-    _cache = {}
-    _cache_lock = threading.Lock()
-
-    @staticmethod
-    def _as_int(key, default):
-        try:
-            return int(CONF.get(key, default) or default)
-        except (TypeError, ValueError):
-            return default
-
-    @classmethod
-    def _cache_ttl(cls):
-        """缓存秒数，0 表示关闭；每次读配置，改了设置不用重启。"""
-        return max(0, cls._as_int("META_SEARCH_CACHE_TTL", 300))
-
-    @classmethod
-    def _source_timeout(cls):
-        """单源超时：正常源 0.3~3s 返回，默认 20s 足够，源不可达时不再白等 60s。"""
-        return max(3, cls._as_int("META_SEARCH_TIMEOUT", 20))
-
     @classmethod
     def _get_search_executor(cls):
         if cls._search_executor is None:
-            # 比信息源数量多留 2 个 worker：某个源卡死占住线程时，
-            # 后续请求仍能跑完其余信息源，不会整体排队等超时
             cls._search_executor = ThreadPoolExecutor(
-                max_workers=max(4, len(_PLUGIN_CLASSES) + 2),
+                max_workers=max(1, len(_PLUGIN_CLASSES)),
                 thread_name_prefix="mybooks-meta-search",
             )
         return cls._search_executor
-
-    @classmethod
-    def _cache_key(cls, title, isbn, publisher, sources):
-        return "|".join([
-            (title or "").strip().lower(),
-            (isbn or "").strip(),
-            (publisher or "").strip().lower(),
-            ",".join(sorted(sources or [])),
-        ])
-
-    @classmethod
-    def _cache_get(cls, key):
-        if cls._cache_ttl() <= 0:
-            return None
-        now = time.time()
-        with cls._cache_lock:
-            entry = cls._cache.get(key)
-            if not entry:
-                return None
-            expires_at, books = entry
-            if now >= expires_at:
-                cls._cache.pop(key, None)
-                return None
-            # 返回副本：调用方会往 Metadata 上挂 cover_data/provider_value 等字段
-            return [b.deepcopy() for b in books]
-
-    @classmethod
-    def _cache_put(cls, key, books):
-        ttl = cls._cache_ttl()
-        if ttl <= 0 or not books:
-            return
-        with cls._cache_lock:
-            if len(cls._cache) >= cls._cache_max_entries:
-                # 简单淘汰：丢掉最早过期的一批，避免长跑实例无限增长
-                for old_key, _ in sorted(cls._cache.items(), key=lambda kv: kv[1][0])[:50]:
-                    cls._cache.pop(old_key, None)
-            cls._cache[key] = (time.time() + ttl, list(books))
-
-    @staticmethod
-    def clear_cache():
-        """信息源配置变更后调用，避免旧的（可能来自已禁用源的）结果继续命中。"""
-        with BookSearch._cache_lock:
-            BookSearch._cache.clear()
-
-    @staticmethod
-    def _dedup_key(book):
-        """仅去掉完全相同的条目（同名同作者同出版社），保留豆瓣/百科的不同版本。"""
-        def norm(value):
-            return re.sub(r"[\s\-_:：,，.。·\[\]【】()（）]", "", str(value or "")).lower()
-
-        authors = book.authors or []
-        return (
-            norm(book.title),
-            norm(authors[0] if authors else ""),
-            norm(getattr(book, "publisher", "")),
-        )
-
-    @staticmethod
-    def _dedup(books):
-        seen = set()
-        result = []
-        for book in books:
-            key = BookSearch._dedup_key(book)
-            if key in seen:
-                logging.debug("[BookSearch]drop duplicated result: %s", book.title)
-                continue
-            seen.add(key)
-            result.append(book)
-        return result
 
     @staticmethod
     def _enabled_plugins(sources):
@@ -203,6 +108,10 @@ class BookSearch:
         if not sources:
             return []
 
+        if isbn and not is_valid_isbn(isbn):
+            logging.warning("[BookSearch] Ignoring invalid ISBN %r", isbn)
+            isbn = None
+
         if not title and not isbn:
             return []
 
@@ -218,12 +127,6 @@ class BookSearch:
         if not plugins:
             return []
 
-        cache_key = BookSearch._cache_key(clean_title, isbn, publisher, [p for plugin in plugins for p in plugin.SOURCE_KEYS])
-        cached = BookSearch._cache_get(cache_key)
-        if cached is not None:
-            logging.info("[BookSearch]cache hit: title=%s isbn=%s books=%d", clean_title, isbn, len(cached))
-            return cached
-
         # 每个已启用的信息源各自分配一个 worker 并行搜索，未启用的源不创建 worker
         executor = BookSearch._get_search_executor()
         futures = {executor.submit(plugin.search, title=clean_title, isbn=isbn, publisher=publisher): plugin for plugin in plugins}
@@ -231,14 +134,7 @@ class BookSearch:
         results = {}
         for future, plugin in futures.items():
             try:
-                results[plugin] = future.result(timeout=BookSearch._source_timeout()) or []
-            except FuturesTimeoutError:
-                # 卡住的源不再拖住整次检索：放弃本次结果，并取消仍在排队的任务
-                future.cancel()
-                logging.warning(
-                    "[BookSearch]信息源[%s]超过 %ss 未返回，本次跳过", plugin.name, BookSearch._source_timeout()
-                )
-                results[plugin] = []
+                results[plugin] = future.result(timeout=60) or []
             except Exception as e:
                 logging.error("信息源[%s]查询失败: %s" % (plugin.name, str(e)))
                 results[plugin] = []
@@ -249,12 +145,16 @@ class BookSearch:
         for plugin in plugins:
             books.extend(results.get(plugin, []))
 
-        raw_count = len(books)
-        books = BookSearch._dedup(books)
-        if len(books) != raw_count:
-            logging.info("[BookSearch]去重 %d -> %d 条", raw_count, len(books))
+        for book in books:
+            try:
+                if isinstance(book, dict):
+                    if book.get("comments"):
+                        book["comments"] = sanitize_book_comments(book["comments"])
+                elif getattr(book, "comments", None):
+                    book.comments = sanitize_book_comments(book.comments)
+            except Exception as err:
+                logging.warning("[Meta]清洗搜索结果失败: %s", err)
 
-        BookSearch._cache_put(cache_key, books)
         logging.info("搜索完成，找到 %d 本书" % len(books))
         return books
 
@@ -275,19 +175,13 @@ class BookSearch:
 
         title = re.sub("[(（].*", "", mi.title)
         search_mi = mi
-        if title != mi.title:
+        invalid_isbn = bool(mi.isbn) and not is_valid_isbn(mi.isbn)
+        if title != mi.title or invalid_isbn:
             search_mi = mi.deepcopy()
             search_mi.title = title
-
-        # 与 search_books 共用同一份缓存：自动刮削和 refer/AI 补全常查同一本书，
-        # 按源顺序串行 search_best 一次要几百毫秒到数秒，重复请求没必要再打一遍网络。
-        cache_key = BookSearch._cache_key(
-            "best:" + title, getattr(mi, "isbn", ""), getattr(mi, "publisher", ""), sorted(sources)
-        )
-        cached = BookSearch._cache_get(cache_key)
-        if cached:
-            logging.info("[Meta]search_best 命中缓存：%s", title)
-            return cached[0]
+            if invalid_isbn:
+                logging.warning("[BookSearch] Ignoring invalid ISBN %r", mi.isbn)
+                search_mi.isbn = None
 
         for plugin in BookSearch._enabled_plugins(sources):
             try:
@@ -295,34 +189,14 @@ class BookSearch:
                 if book:
                     # 信息源可能返回防盗链 HTML/损坏图片，写库前统一校验
                     book.cover_data = ImageHelper.sanitize_cover_data(book.cover_data)
+                    BookSearch._sanitize_metadata_comments(book)
                     logging.info("[Meta]search_best 采用信息源[%s]的结果：%s", plugin.name, title)
-                    BookSearch._cache_put(cache_key, [book])
                     return book
                 logging.info("[Meta]信息源[%s]未找到 %s，尝试下一个信息源", plugin.name, title)
             except Exception:
                 logging.error(_("信息源[%s]查询 %s 失败"), plugin.name, title, exc_info=True)
 
         return None
-
-    @staticmethod
-    def get_book_catalog(book):
-        """按 provider_key 路由到插件的目录能力，返回参考作品的前 10 章标题列表。
-
-        供 AI 更新流程在调模型前做章节前置校验/填充真实目录。
-        插件未实现 get_catalog、无 provider_key 或抓取失败时返回 []，不阻塞主流程。
-        """
-        key = getattr(book, "provider_key", "") or ""
-        if not key:
-            return []
-        plugin = BookSearch._find_plugin_by_provider_key(key)
-        getter = getattr(plugin, "get_catalog", None) if plugin else None
-        if not callable(getter):
-            return []
-        try:
-            return list(getter(book) or [])[:10]
-        except Exception as e:
-            logging.warning("[BookSearch]get catalog failed for %s: %s", key, e)
-            return []
 
     @staticmethod
     def get_cover(provider_key, cover_url):
@@ -333,6 +207,18 @@ class BookSearch:
         return ImageHelper.sanitize_cover_data(plugin.get_cover(cover_url) if plugin else None)
 
     @staticmethod
+    def _sanitize_metadata_comments(metadata):
+        """外部信息源返回的简介写入/输出前统一白名单清洗。"""
+        if metadata is None:
+            return metadata
+        if isinstance(metadata, dict):
+            if metadata.get("comments"):
+                metadata["comments"] = sanitize_book_comments(metadata["comments"])
+        elif getattr(metadata, "comments", None):
+            metadata.comments = sanitize_book_comments(metadata.comments)
+        return metadata
+
+    @staticmethod
     def get_metadata_by_provider(provider_key, provider_value, mi):
         plugin = BookSearch._find_plugin_by_provider_key(provider_key)
         if plugin is None:
@@ -340,7 +226,11 @@ class BookSearch:
         metadata = plugin.get_metadata_by_provider(provider_value, mi)
         if metadata is None:
             return mi
-        metadata.cover_data = ImageHelper.sanitize_cover_data(metadata.cover_data)
+        if isinstance(metadata, dict):
+            metadata["cover_data"] = ImageHelper.sanitize_cover_data(metadata.get("cover_data"))
+        else:
+            metadata.cover_data = ImageHelper.sanitize_cover_data(metadata.cover_data)
+        BookSearch._sanitize_metadata_comments(metadata)
         return metadata
 
     @staticmethod
@@ -355,6 +245,10 @@ class BookSearch:
         Returns:
             Metadata or None
         """
+        if not is_valid_isbn(isbn):
+            logging.warning("[BookSearch] Skipping invalid ISBN lookup: %r", isbn)
+            return None
+
         sources = CONF.get(META_SELECTED_SOURCES, [])
         book_data = None
 
@@ -382,4 +276,4 @@ class BookSearch:
                 logging.error(f"Xhsd API error for ISBN {isbn}: {e}")
                 book_data = None
 
-        return book_data
+        return BookSearch._sanitize_metadata_comments(book_data)

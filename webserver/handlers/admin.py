@@ -10,6 +10,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import secrets
@@ -19,7 +20,7 @@ from sqlalchemy import func, or_
 import tornado
 import tornado.ioloop
 
-from webserver import loader, utils
+from webserver import constants, loader, utils
 from webserver.services.autofill import AutoFillService
 from webserver.services.ai_fillinfo import AIFillInfoService
 from webserver.services.batch_convert import BatchConvertService
@@ -28,7 +29,7 @@ from webserver.services.metadata_update import MetaDataUpdateService
 from webserver.services.batch_generate_cover import DynamicCoverUpdateService
 from webserver.services.resource_service import ResourceService
 from webserver.services.save_meta_to_files import SaveMetaToFilesService
-from webserver.services.mail import MailService
+from webserver.services.mail import MailService, format_mail_error
 from webserver.base.auth_security import audit_auth
 from webserver.services.book_barn import BookBarnClient, BookBarnService
 from webserver.services.download_quota_service import (
@@ -43,8 +44,14 @@ from webserver import perf
 from webserver.models import Reader, Item, Authors, Reading, BookReview, Message
 from webserver.services.book_review_service import BookReviewService
 from webserver.base.formatter import SimpleBookFormatter
+from webserver.base import data_export
 from webserver.base import modules as feature_modules
-from webserver.base.setting_saver import ADMIN_SETTING_KEYS, EMAIL_IMPORT_SETTING_KEYS, SettingsSaver
+from webserver.base.setting_saver import (
+    ADMIN_SETTING_KEYS,
+    BAIDU_PAN_SETTING_KEYS,
+    EMAIL_IMPORT_SETTING_KEYS,
+    SettingsSaver,
+)
 from webserver.services.email_import_lib import (
     MAX_ATTACHMENT_SIZE_MB,
     as_bool,
@@ -495,7 +502,7 @@ class AdminTestMail(BaseHandler):
                 "[MAIL_TEST] smtp send failed: server=%s port=%s encryption=%s user=%s",
                 mail_server, mail_port, mail_enc, mail_username,
             )
-            return {"err": "email.server_error", "msg": str(e)}
+            return {"err": "email.server_error", "msg": format_mail_error(e)}
 
 
 class AdminOwnerMode(BaseHandler):
@@ -503,14 +510,33 @@ class AdminOwnerMode(BaseHandler):
     def get(self):
         user_id = self.get_argument("user_id", None)
         if user_id and self.is_admin():
-            admin = self.current_user
+            admin = getattr(self, "admin_user", None) or self.current_user
+            if not admin or not admin.is_admin():
+                self.redirect("/", 302)
+                return
             target = self.sqlite_session.get(Reader, int(user_id))
             if target and target.is_active() and target.can_login():
-                self.set_secure_cookie("admin_id", admin.id)
-                self.set_secure_cookie("admin_auth_version", str(int(admin.auth_version or 0)))
-                self.set_secure_cookie("user_id", target.id)
-                self.set_secure_cookie("auth_version", str(int(target.auth_version or 0)))
-                self.set_secure_cookie("lt", str(int(time.time())))
+                self.set_secure_cookie(
+                    "admin_id", str(admin.id), httponly=True, samesite="Lax"
+                )
+                self.set_secure_cookie(
+                    "admin_auth_version",
+                    str(int(admin.auth_version or 0)),
+                    httponly=True,
+                    samesite="Lax",
+                )
+                self.set_secure_cookie(
+                    "user_id", str(target.id), httponly=True, samesite="Lax"
+                )
+                self.set_secure_cookie(
+                    "auth_version",
+                    str(int(target.auth_version or 0)),
+                    httponly=True,
+                    samesite="Lax",
+                )
+                self.set_secure_cookie(
+                    "lt", str(int(time.time())), httponly=True, samesite="Lax"
+                )
         self.redirect("/", 302)
 
 
@@ -598,7 +624,10 @@ class AdminSettings(BaseHandler):
                 "link": "https://developers.weixin.qq.com/doc/offiaccount/OA_Web_Apps/Wechat_webpage_authorization.html",
             },
         ]
-        settings = dict(CONF)
+        settings = {
+            key: val for key, val in CONF.items()
+            if key not in constants.BAIDU_PAN_CREDENTIAL_KEYS
+        }
         # 旧配置可能把端口写在服务器地址里（甚至用中文冒号）。设置页统一拆成
         # 「地址 + 端口」两个输入框；这里只改返回副本，保存时再落盘。
         for host_key, port_key, default_port in (
@@ -619,6 +648,9 @@ class AdminSettings(BaseHandler):
         # 与保存时的夹紧保持一致：auto.py 手改成越界/脏值时，设置页回显的也是真正生效的值，
         # 否则管理员看到 99 会以为已经存进去了（实际按 12 生效）。
         settings["HOMEPAGE_BOOKLIST_COUNT"] = get_homepage_booklist_count(CONF)
+        settings["MAIL_MAX_ATTACHMENT_MB"] = clamp_int(
+            settings.get("MAIL_MAX_ATTACHMENT_MB", 20), 20, 10, 100
+        )
         return {
             "err": "ok",
             "settings": settings,
@@ -679,6 +711,15 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "OPDS_ALLOW_ANONYMOUS", CONF.get("OPDS_ALLOW_ANONYMOUS", False)
         )
+        args.setdefault(
+            "EPUB_REVISION_ENABLED", CONF.get("EPUB_REVISION_ENABLED", False)
+        )
+        args.setdefault(
+            "ENABLE_BOOK_EXPLORE_INDEX",
+            CONF.get("ENABLE_BOOK_EXPLORE_INDEX", False),
+        )
+        if "ENABLE_BOOK_EXPLORE_INDEX" in args:
+            args["ENABLE_BOOK_EXPLORE_INDEX"] = as_bool(args["ENABLE_BOOK_EXPLORE_INDEX"])
         # 首页书单推荐数量：旧版设置页不带该键时保留当前值；脏值/越界统一夹到 1..12。
         args.setdefault(
             "HOMEPAGE_BOOKLIST_COUNT",
@@ -737,6 +778,10 @@ class AdminSettings(BaseHandler):
             args["smtp_server"] = _smtp_host
             args["smtp_port"] = _smtp_port
         args["smtp_port"] = clamp_int(args.get("smtp_port"), 465, 1, 65535)
+        args.setdefault("MAIL_MAX_ATTACHMENT_MB", CONF.get("MAIL_MAX_ATTACHMENT_MB", 20))
+        args["MAIL_MAX_ATTACHMENT_MB"] = clamp_int(
+            args.get("MAIL_MAX_ATTACHMENT_MB"), 20, 10, 100
+        )
         args["EMAIL_IMPORT_IMAP_PORT"] = clamp_int(
             args.get("EMAIL_IMPORT_IMAP_PORT", CONF.get("EMAIL_IMPORT_IMAP_PORT", 993)),
             993,
@@ -780,6 +825,26 @@ class AdminSettings(BaseHandler):
         if args.get("EMAIL_IMPORT_AFTER_PROCESS") == "move" and not args.get("EMAIL_IMPORT_MOVE_FOLDER"):
             # 空目录会让 move 必然失败并静默退化成 mark_read，保存时补回默认值。
             args["EMAIL_IMPORT_MOVE_FOLDER"] = "MyBooks-Processed"
+        for _pan_key in BAIDU_PAN_SETTING_KEYS:
+            args.setdefault(_pan_key, CONF.get(_pan_key))
+        for _flag in ("ENABLE_BAIDU_PAN_IMPORT", "ENABLE_BAIDU_PAN_AUTO_TRANSFER"):
+            if _flag in args:
+                args[_flag] = as_bool(args[_flag])
+        if "BAIDU_PAN_COOKIE" in args:
+            args["BAIDU_PAN_COOKIE"] = str(args["BAIDU_PAN_COOKIE"] or "").strip()[:8192]
+        for _pan_key, _pan_default, _pan_min, _pan_max in (
+            ("BAIDU_PAN_MAX_TOTAL_MB", 100, 100, 102400),
+            ("BAIDU_PAN_MAX_FILE_MB", 20, 1, 4096),
+            ("BAIDU_PAN_MAX_FILES", 200, 1, 10000),
+        ):
+            if _pan_key in args:
+                args[_pan_key] = clamp_int(args[_pan_key], _pan_default, _pan_min, _pan_max)
+        if "NETDISK_PROVIDER" in args:
+            _provider = str(args["NETDISK_PROVIDER"] or "").strip().lower() or "baidu"
+            args["NETDISK_PROVIDER"] = _provider if _provider == "baidu" else CONF.get("NETDISK_PROVIDER", "baidu")
+        if "NETDISK_RELAY_BASE" in args:
+            _relay = str(args["NETDISK_RELAY_BASE"] or "").strip().rstrip("/")
+            args["NETDISK_RELAY_BASE"] = _relay if _relay.startswith("https://") else CONF.get("NETDISK_RELAY_BASE", "https://mybooks.top")
         # 模块开关变化时同步主开关：关闭写安全默认值，开启恢复主功能开关；
         # 只动 MODULE_OFF_SWITCHES / MODULE_ON_SWITCHES 里的键，不碰数据与密钥。
         feature_modules.apply_module_switch_effects(args, CONF)
@@ -835,6 +900,8 @@ class AdminSettings(BaseHandler):
         if "site_language" in args:
             if args.get("site_language") not in ("auto", "zh", "zh-TW", "en"):
                 args["site_language"] = "auto"
+        if "site_theme" in args and args.get("site_theme") not in ("light", "dark"):
+            args["site_theme"] = "dark"
         # 系统时区：auto 或 IANA 时区名。只做形态校验、不查库——名字确实不存在时
         # webserver/site_time.py 会在运行时回退到站点语言默认并打 warning（精简镜像缺
         # tzdata 时合法名字也查不到，在这里拦会把对的也拒了）；这里挡的是空格、引号、
@@ -886,6 +953,12 @@ class AdminSettings(BaseHandler):
                 result["rsp"] = {
                     "HOMEPAGE_BOOKLIST_COUNT": get_homepage_booklist_count(CONF)
                 }
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().apply_settings()
+            except Exception:
+                logging.exception("Failed to apply book explore index settings")
         else:
             # save_extra_settings 在写盘前就更新了 CONF；写盘失败只回滚本 PR 新增的键，
             # 避免首页在重启前使用一个并未持久化的数量。
@@ -1565,16 +1638,22 @@ class AudioTestConnection(BaseHandler):
             return {"err": "error", "msg": _("EdgeTTS 连接测试失败: %s") % str(e)}
 
 
+def persist_last_revision(last_revision):
+    """记录已提示过的版本；基于 live CONF 白名单保存，不重读缓存的设置模块。"""
+    if last_revision == VERSION:
+        return
+    # 重新 import auto/manual 会命中进程启动时缓存的旧设置模块，把用户刚在
+    # 设置页保存的选项覆盖回启动时的值。
+    SettingsSaver().save_partial({"LAST_REVISION": VERSION})
+
+
 class ReleaseNotes(BaseHandler):
     @js
     def get(self):
         last_revsion = CONF.get("LAST_REVISION", "")
         force = self.get_argument("force", "false") == "true"
         logging.info("Current version: %s, Last revision: %s", VERSION, last_revsion)
-        if last_revsion != VERSION:
-            args = loader.SettingsLoader()
-            args["LAST_REVISION"] = VERSION
-            SettingsSaver().save_extra_settings(args)
+        persist_last_revision(last_revsion)
 
         if last_revsion != VERSION or force:
             # Load the release notes from the public folder
@@ -1760,7 +1839,7 @@ class AdminTrashBooksRestore(BaseHandler):
             if not existing_item:
                 item = Item()
                 item.book_id = book_id
-                item.collector_id = self.user_id()
+                item.collector_id = self._current_viewer_user_id()
                 self.sqlite_session.add(item)
                 self.sqlite_session.commit()
             if CONF.get(AUTO_FILL_META, False):
@@ -2121,6 +2200,71 @@ class AdminSyslogDownload(BaseHandler):
         self.finish(content)
 
 
+class AdminDataExport(BaseHandler):
+    """设置 → 系统与性能 → 数据导出：导出书库与用户数据（xlsx / CSV zip）。"""
+
+    SUPPORTED_FORMATS = ("xlsx", "csv")
+    # 同一时刻只允许一个导出任务：导出会全量加载数据并在内存生成文件，并发请求会成倍
+    # 放大内存/CPU 占用（前端按钮禁用只防同一页面重复点击，防不住多标签页/多管理员）。
+    _export_lock = threading.Lock()
+
+    def _fail(self, status, err, msg):
+        self.set_status(status)
+        self.set_header("Content-Type", "application/json; charset=utf-8")
+        self.write({"err": err, "msg": msg})
+        self.finish()
+
+    async def get(self):
+        if not self.current_user:
+            self._fail(401, "user.need_login", _("请先登录"))
+            return
+        if not self.is_admin():
+            self._fail(403, "permission.not_admin", _("当前用户非管理员, 无权限操作"))
+            return
+
+        fmt = (self.get_argument("format", "xlsx") or "xlsx").strip().lower()
+        if fmt not in self.SUPPORTED_FORMATS:
+            self._fail(400, "params.error", _("不支持的导出格式"))
+            return
+
+        if not AdminDataExport._export_lock.acquire(blocking=False):
+            self._fail(409, "busy", _("已有数据导出任务正在进行, 请稍后再试"))
+            return
+        try:
+            logging.info("Admin data export started: format=%s user=%s", fmt, getattr(self.current_user, "username", ""))
+            builder = data_export.build_xlsx if fmt == "xlsx" else data_export.build_csv_zip
+            try:
+                calibre_data = await self.run_calibre_read_async(
+                    data_export.collect_calibre_books, self.calibre_db, self.calibre_db_cache
+                )
+                tables = await self.run_sqlite_async(
+                    data_export.collect_all_tables, calibre_data
+                )
+                # 生成工作簿/压缩包是 CPU 密集的同步活，放工作线程，别冻住 ioloop
+                content = await utils.run_in_threadpool(builder, tables)
+                if fmt == "xlsx":
+                    content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    ext = "xlsx"
+                else:
+                    content_type = "application/zip"
+                    ext = "zip"
+            except Exception:
+                logging.exception("Failed to export data")
+                self._fail(500, "exception", _("导出失败"))
+                return
+
+            stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = "mybooks_export_%s.%s" % (stamp, ext)
+            self.set_header("Content-Type", content_type)
+            self.set_header("Content-Disposition", 'attachment; filename="%s"' % filename)
+            self.set_header("Content-Length", str(len(content)))
+            self.set_header("Cache-Control", "no-store")
+            self.set_header("X-Content-Type-Options", "nosniff")
+            self.finish(content)
+        finally:
+            AdminDataExport._export_lock.release()
+
+
 class AdminResources(BaseHandler):
     _cache_data = None
     _cache_time = 0
@@ -2301,6 +2445,7 @@ def routes():
         (r"/api/admin/book/update_all_dynamic_cover", AdminUpdateDynamicCover),
         (r"/api/admin/book/reset_cover", AdminResetCover),
         (r"/api/admin/syslog/download", AdminSyslogDownload),
+        (r"/api/admin/export", AdminDataExport),
         (r"/api/admin/resources", AdminResources),
         (r"/api/admin/ai/test", AdminAITestConnection),
         (r"/api/sysinfo", AdminSysInfo),

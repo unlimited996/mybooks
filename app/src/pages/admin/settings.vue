@@ -7,8 +7,8 @@
         target="_blank"
         rel="noopener"
       >
-        <v-icon left>mdi-forum-outline</v-icon>
-        {{ $t('settings.community') }}
+        <v-icon start>mdi-forum-outline</v-icon>
+        {{ $t("settings.community") }}
       </v-btn>
       <v-btn
         class="settings-hint-btn"
@@ -16,8 +16,8 @@
         target="_blank"
         rel="noopener"
       >
-        <v-icon left>mdi-lightbulb-question-outline</v-icon>
-        {{ $t('settings.hint') }}
+        <v-icon start>mdi-lightbulb-question-outline</v-icon>
+        {{ $t("settings.hint") }}
       </v-btn>
     </div>
 
@@ -40,19 +40,26 @@
             @keydown.left.prevent="focusGroupTab(gi - 1)"
             @keydown.right.prevent="focusGroupTab(gi + 1)"
           >
-            <v-icon small>{{ g.icon }}</v-icon>
+            <v-icon size="small">{{ g.icon }}</v-icon>
             {{ $t(g.title) }}
-            <span class="settings-seg-bar" :style="{ background: groupAccent(g.id) }"></span>
+            <span
+              class="settings-seg-bar"
+              :style="{ background: groupAccent(g.id) }"
+            ></span>
           </button>
         </div>
         <div class="settings-bar-right d-flex align-center">
           <!-- 稳定的 live region：chips 是 v-if/v-else 互换的节点，直接挂 aria-live 不保证播报 -->
-          <span v-if="dirtyCount > 0" class="settings-status-chip-wrap" role="status" aria-live="polite">
+          <span
+            v-if="dirtyCount > 0"
+            class="settings-status-chip-wrap"
+            role="status"
+            aria-live="polite"
+          >
             <v-chip
-              color="orange"
-              text-color="white"
-              small
-              class="settings-status-chip settings-status-chip-clickable"
+              color="warning"
+              size="small"
+              class="settings-status-chip settings-status-chip-clickable text-white"
               role="button"
               tabindex="0"
               :title="$t('settings.unsaved_jump_tip', { n: dirtyCount })"
@@ -61,7 +68,7 @@
               @keydown.enter.prevent="jumpToNextDirty"
               @keydown.space.prevent="jumpToNextDirty"
             >
-              {{ $t('settings.unsaved_changes', { n: dirtyCount }) }}
+              {{ $t("settings.unsaved_changes", { n: dirtyCount }) }}
             </v-chip>
           </span>
           <!--
@@ -74,13 +81,15 @@
             v-if="dirtyCount > 0"
             id="settings-dirty-jump-tip"
             class="settings-sr-only"
-          >{{ $t('settings.unsaved_jump_tip', { n: dirtyCount }) }}</span>
+            >{{ $t("settings.unsaved_jump_tip", { n: dirtyCount }) }}</span
+          >
           <v-btn
             v-if="!searchOpen"
             icon
             class="settings-search-btn"
             :aria-label="$t('settings.search_placeholder')"
             @click="openSearch"
+            variant="text"
           >
             <v-icon>mdi-magnify</v-icon>
           </v-btn>
@@ -90,15 +99,15 @@
               ref="searchField"
               v-model="searchQ"
               class="settings-search settings-search-expanded"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               rounded
               hide-details
               prepend-inner-icon="mdi-magnify"
-              append-icon="mdi-close"
+              append-inner-icon="mdi-close"
               :placeholder="$t('settings.search_placeholder')"
               :aria-label="$t('settings.search_placeholder')"
-              @click:append="closeSearch"
+              @click:append-inner="closeSearch"
               @keydown.esc="closeSearch"
               @blur="onSearchBlur"
             ></v-text-field>
@@ -109,16 +118,21 @@
 
     <v-card
       v-if="settingsLoaded && !searchQuery && activeGroup === 'ops'"
-      class="my-2 elevation-4"
+      class="my-2"
     >
-      <v-card-text class="d-flex align-center flex-wrap" style="gap: 12px">
-        <v-icon color="primary" large>mdi-puzzle-outline</v-icon>
+      <v-card-text class="d-flex align-center flex-wrap settings-module-row">
+        <v-icon color="primary" size="large">mdi-puzzle-outline</v-icon>
         <div class="flex-grow-1">
-          <div class="text-subtitle-1">{{ $t("settings.module_entry_title") }}</div>
-          <div class="text-caption grey--text">{{ $t("settings.module_entry_desc") }}</div>
+          <div class="text-subtitle-1">
+            {{ $t("settings.module_entry_title") }}
+          </div>
+          <div class="text-caption text-medium-emphasis">
+            {{ $t("settings.module_entry_desc") }}
+          </div>
         </div>
         <v-btn color="primary" @click="moduleDialog = true">
-          <v-icon left>mdi-cog-outline</v-icon>{{ $t("settings.module_entry_button") }}
+          <v-icon start>mdi-cog-outline</v-icon
+          >{{ $t("settings.module_entry_button") }}
         </v-btn>
       </v-card-text>
     </v-card>
@@ -130,10 +144,14 @@
       @confirm="applyModuleSettings"
     />
 
-    <v-card v-if="searchQuery" class="my-2 elevation-4">
-      <v-card-title>{{ $t('settings.search_results', { n: results.length }) }}</v-card-title>
-      <v-card-text style="padding: 0 16px 16px">
-        <p v-if="results.length === 0" class="grey--text">{{ $t('settings.search_no_results') }}</p>
+    <v-card v-if="searchQuery" class="my-2">
+      <v-card-title>{{
+        $t("settings.search_results", { n: results.length })
+      }}</v-card-title>
+      <v-card-text class="settings-search-body">
+        <p v-if="results.length === 0" class="text-medium-emphasis">
+          {{ $t("settings.search_no_results") }}
+        </p>
         <template v-else>
           <div
             v-for="r in results"
@@ -145,12 +163,19 @@
             @keydown.enter="jumpTo(r)"
             @keydown.space.prevent="jumpTo(r)"
           >
-            <v-icon small class="mr-3" :color="r.red ? 'red' : 'grey'">{{ r.icon }}</v-icon>
+            <v-icon
+              size="small"
+              class="mr-3"
+              :class="r.red ? 'text-error' : 'text-medium-emphasis'"
+              >{{ r.icon }}</v-icon
+            >
             <div class="flex-grow-1">
               <div>{{ r.label }}</div>
-              <div class="text-caption grey--text">{{ r.path }}</div>
+              <div class="text-caption text-medium-emphasis">{{ r.path }}</div>
             </div>
-            <v-icon small color="grey">mdi-chevron-right</v-icon>
+            <v-icon size="small" class="text-medium-emphasis"
+              >mdi-chevron-right</v-icon
+            >
           </div>
         </template>
       </v-card-text>
@@ -168,13 +193,15 @@
           v-for="s in g.sections"
           :key="g.id + '-' + s.id"
           :id="'sec-' + g.id + '-' + s.id"
-          class="my-2 elevation-4"
+          class="my-2"
         >
           <v-card-title>
-            <v-icon small color="primary" class="mr-2">{{ s.icon }}</v-icon>
+            <v-icon size="small" color="primary" class="mr-2">{{
+              s.icon
+            }}</v-icon>
             {{ $t(s.title) }}
           </v-card-title>
-          <v-card-text style="padding: 8px 20px 20px">
+          <v-card-text class="settings-section-body">
             <p v-if="s.desc">{{ $t(s.desc) }}</p>
             <template v-if="s.tips">
               <p v-for="t in s.tips" :key="t.text">
@@ -185,274 +212,311 @@
               </p>
             </template>
 
-            <div class="pl-6" v-if="s.fields && s.fields.length" :class="{ 'settings-fields-2col': s.fields.some((x) => x.half) }">
-            <template v-for="f in s.fields">
-              <div :key="'w-' + f.key" :id="'f-' + f.key" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
-              <template v-if="f.type === 'checkbox'">
-                <v-checkbox
-                  small
-                  hide-details
-                  :input-value="isCheckboxInputValue(f)"
-                  :disabled="isFieldDisabled(f)"
-                  :key="f.key + '-checkbox'"
-                  :label="$t(f.label)"
-                  @change="onCheckboxChange(f, $event)"
-                >
-                  <template v-if="f.icon" v-slot:prepend>
-                    <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                  </template>
-                </v-checkbox>
-                <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
+            <div
+              class="pl-6"
+              v-if="s.fields && s.fields.length"
+              :class="{
+                'settings-fields-2col': s.fields.some((x) => x.half),
+                'settings-fields-3col': s.threeCol,
+              }"
+            >
+              <template v-for="f in s.fields" :key="'w-' + f.key">
                 <div
-                  v-if="f.expand === 'cover_backgrounds' && settings[f.key]"
-                  class="mt-4 ml-8"
+                  :id="'f-' + f.key"
+                  v-if="fieldVisible(f)"
+                  :class="
+                    f.half ? 'settings-field-half' : 'settings-field-full'
+                  "
                 >
-                  <cover-background-manager />
-                </div>
-              </template>
-              <div
-                v-else-if="f.type === 'checkbox_list'"
-                :key="f.key + '-checkbox_list'"
-                class="mb-2"
-              >
-                <div class="d-flex align-center mt-2">
-                  <v-icon class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
-                  <span class="text-body-1">{{ $t(f.label) }}</span>
-                </div>
-                <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
-                <div class="pl-8">
-                  <v-row dense>
-                    <v-col
-                      v-for="opt in visibleCheckboxItems(f)"
-                      :key="f.key + '-' + opt.value"
-                      cols="12"
-                      sm="6"
-                      md="4"
+                  <template v-if="f.type === 'checkbox'">
+                    <v-checkbox
+                      density="compact"
+                      hide-details
+                      :model-value="isCheckboxInputValue(f)"
+                      :disabled="isFieldDisabled(f)"
+                      :key="f.key + '-checkbox'"
+                      :label="$t(f.label)"
+                      @update:model-value="onCheckboxChange(f, $event)"
                     >
-                      <v-checkbox
-                        :input-value="checkboxListInputValue(f)"
-                        :value="opt.value"
-                        :disabled="isCheckboxOptionLocked(f, opt)"
-                        :label="$t(opt.text)"
-                        dense
-                        hide-details
-                        class="mt-0"
-                        @change="onCheckboxListChange(f, $event)"
-                      ></v-checkbox>
-                    </v-col>
-                  </v-row>
-                </div>
-              </div>
-              <v-btn
-                v-else-if="f.type === 'action'"
-                :key="f.key + '-action'"
-                color="primary"
-                rounded
-                class="settings-inline-action"
-                :loading="f.action === 'testMailService' && mailTestLoading"
-                :disabled="f.action === 'testMailService' && mailTestLoading"
-                @click="run(f.action)"
-              >
-                <v-icon left>{{ f.icon }}</v-icon>{{ $t(f.label) }}
-              </v-btn>
-              <div
-                v-else-if="f.type === 'subtitle'"
-                :key="f.key + '-subtitle'"
-                class="d-flex align-center mt-2 mb-1"
-              >
-                <v-icon small class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
-                <span class="text-body-1">{{ $t(f.label) }}</span>
-              </div>
-              <v-textarea
-                outlined
-                v-else-if="f.type === 'textarea'"
-                v-model="settings[f.key]"
-                :key="f.key + '-textarea'"
-                :label="$t(f.label)"
-              >
-                <template v-if="f.icon" v-slot:prepend>
-                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                </template>
-              </v-textarea>
-              <v-select
-                small
-                v-else-if="f.type === 'select'"
-                v-model="settings[f.key]"
-                :items="f.items"
-                :key="f.key + '-select'"
-                :label="$t(f.label)"
-                @change="onSelectChange(f, $event)"
-              >
-                <template v-if="f.icon" v-slot:prepend>
-                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                </template>
-                <template v-slot:item="{ item, attrs, on }">
-                  <v-list-item v-on="on" v-bind="attrs">
-                    <v-list-item-icon v-if="item.icon">
-                      <v-icon>{{ item.icon }}</v-icon>
-                    </v-list-item-icon>
-                    <v-list-item-content>
-                      <v-list-item-title>{{ item.text }}</v-list-item-title>
-                    </v-list-item-content>
-                  </v-list-item>
-                </template>
-                <template v-slot:selection="{ item }">
-                  <v-icon v-if="item.icon" left>{{ item.icon }}</v-icon>
-                  {{ item.text }}
-                </template>
-              </v-select>
-              <v-select
-                small
-                v-else-if="f.type === 'select_image'"
-                v-model="settings[f.key]"
-                :items="f.items"
-                :key="f.key + '-select_image'"
-                :label="$t(f.label)"
-              >
-                <template v-if="f.icon" v-slot:prepend>
-                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                </template>
-                <template #item="{ item }">
-                  <v-img
-                    :src="siteIconSrc(item)"
-                    max-width="32"
-                    max-height="32"
-                  />
-                </template>
-                <template #selection="{ item }">
-                  <v-img
-                    :src="siteIconSrc(item)"
-                    max-width="32"
-                    max-height="32"
-                  />
-                </template>
-              </v-select>
-              <template v-else-if="f.type === 'meta_sources'">
-                <v-select
-                  :key="f.key + '-meta_sources'"
-                  small
-                  ref="metaSourceSelect"
-                  v-model="settings['META_SELECTED_SOURCES']"
-                  :items="metaSourceItems"
-                  :label="$t(f.label)"
-                  multiple
-                  chips
-                  small-chips
-                >
-                  <template v-slot:selection="{ item }">
-                    <v-chip
-                      small
-                      @click.stop="
-                        $refs.metaSourceSelect[0]
-                          ? $refs.metaSourceSelect[0].activateMenu()
-                          : $refs.metaSourceSelect.activateMenu()
-                      "
+                      <template v-if="f.icon" v-slot:prepend>
+                        <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                      </template>
+                    </v-checkbox>
+                    <div
+                      v-if="f.tips"
+                      class="text-caption text-medium-emphasis ml-8 mb-3"
                     >
-                      {{ item.text }}
-                    </v-chip>
+                      {{ $t(f.tips) }}
+                    </div>
+                    <div
+                      v-if="f.expand === 'cover_backgrounds' && settings[f.key]"
+                      class="mt-4 ml-8"
+                    >
+                      <cover-background-manager />
+                    </div>
                   </template>
-                  <template v-slot:item="{ item, attrs, on }">
-                    <v-list-item v-on="on" v-bind="attrs">
-                      <v-list-item-action>
-                        <v-checkbox
-                          :input-value="attrs.inputValue"
-                          color="primary"
-                        ></v-checkbox>
-                      </v-list-item-action>
-                      <v-list-item-content>
+                  <div
+                    v-else-if="f.type === 'checkbox_list'"
+                    :key="f.key + '-checkbox_list'"
+                    class="mb-2"
+                  >
+                    <div class="d-flex align-center mt-2">
+                      <v-icon class="mr-2" :color="f.color">{{
+                        f.icon
+                      }}</v-icon>
+                      <span class="text-body-1">{{ $t(f.label) }}</span>
+                    </div>
+                    <div
+                      v-if="f.tips"
+                      class="text-caption text-medium-emphasis ml-8 mb-3"
+                    >
+                      {{ $t(f.tips) }}
+                    </div>
+                    <div class="pl-8">
+                      <v-row density="compact">
+                        <v-col
+                          v-for="opt in visibleCheckboxItems(f)"
+                          :key="f.key + '-' + opt.value"
+                          cols="12"
+                          sm="6"
+                          md="4"
+                        >
+                          <v-checkbox
+                            :model-value="checkboxListInputValue(f)"
+                            :value="opt.value"
+                            :disabled="isCheckboxOptionLocked(f, opt)"
+                            :label="$t(opt.text)"
+                            density="compact"
+                            hide-details
+                            class="mt-0"
+                            @update:model-value="
+                              onCheckboxListChange(f, $event)
+                            "
+                          ></v-checkbox>
+                        </v-col>
+                      </v-row>
+                    </div>
+                  </div>
+                  <v-btn
+                    v-else-if="f.type === 'action'"
+                    :key="f.key + '-action'"
+                    color="primary"
+                    rounded
+                    class="settings-inline-action"
+                    :loading="f.action === 'testMailService' && mailTestLoading"
+                    :disabled="
+                      f.action === 'testMailService' && mailTestLoading
+                    "
+                    @click="run(f.action)"
+                  >
+                    <v-icon start>{{ f.icon }}</v-icon>{{ $t(f.label) }}
+                  </v-btn>
+                  <div
+                    v-else-if="f.type === 'subtitle'"
+                    :key="f.key + '-subtitle'"
+                    class="d-flex align-center mt-2 mb-1"
+                  >
+                    <v-icon size="small" class="mr-2" :color="f.color">{{
+                      f.icon
+                    }}</v-icon>
+                    <span class="text-body-1">{{ $t(f.label) }}</span>
+                  </div>
+                  <baidu-pan-auth
+                    v-else-if="f.type === 'baidu_auth'"
+                    :key="f.key + '-auth'"
+                    :settings="settings"
+                  ></baidu-pan-auth>
+                  <v-textarea
+                    variant="outlined"
+                    v-else-if="f.type === 'textarea'"
+                    v-model="settings[f.key]"
+                    :key="f.key + '-textarea'"
+                    :label="$t(f.label)"
+                  >
+                    <template v-if="f.icon" v-slot:prepend>
+                      <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                    </template>
+                  </v-textarea>
+                  <v-select
+                    v-else-if="f.type === 'select'"
+                    v-model="settings[f.key]"
+                    :items="f.items"
+                    item-title="text"
+                    :key="f.key + '-select'"
+                    :label="$t(f.label)"
+                    @update:model-value="onSelectChange(f, $event)"
+                  >
+                    <template v-if="f.icon" v-slot:prepend>
+                      <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                    </template>
+                    <template v-slot:item="{ item, props }">
+                      <v-list-item v-bind="props" :title="null">
+                        <template v-if="item.icon" v-slot:prepend>
+                          <v-icon :color="item.color">{{ item.icon }}</v-icon>
+                        </template>
                         <v-list-item-title>{{ item.text }}</v-list-item-title>
-                      </v-list-item-content>
-                    </v-list-item>
+                      </v-list-item>
+                    </template>
+                    <template v-slot:selection="{ item }">
+                      <v-icon v-if="item.icon" :color="item.color" start>{{
+                        item.icon
+                      }}</v-icon>
+                      {{ item.text }}
+                    </template>
+                  </v-select>
+                  <v-select
+                    v-else-if="f.type === 'select_image'"
+                    v-model="settings[f.key]"
+                    :items="f.items"
+                    :key="f.key + '-select_image'"
+                    :label="$t(f.label)"
+                    item-title="image_file"
+                  >
+                    <template v-if="f.icon" v-slot:prepend>
+                      <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                    </template>
+                    <template #item="{ item, props }">
+                      <v-list-item v-bind="props" :title="null" class="px-2">
+                        <v-img
+                          :src="siteIconSrc(item)"
+                          class="site-icon-preview"
+                          cover
+                        />
+                      </v-list-item>
+                    </template>
+                    <template #selection="{ item }">
+                      <v-img
+                        :src="siteIconSrc(item)"
+                        class="site-icon-preview"
+                        cover
+                      />
+                    </template>
+                  </v-select>
+                  <template v-else-if="f.type === 'meta_sources'">
+                    <v-select
+                      :key="f.key + '-meta_sources'"
+                      v-model:menu="metaSourceMenuOpen"
+                      v-model="settings['META_SELECTED_SOURCES']"
+                      :items="metaSourceItems"
+                      item-title="text"
+                      :label="$t(f.label)"
+                      multiple
+                      chips
+                    >
+                      <template #chip="{ item }">
+                        <span @click.stop="metaSourceMenuOpen = true">
+                          <v-chip size="small">
+                            {{ item.text }}
+                          </v-chip>
+                        </span>
+                      </template>
+                      <template v-slot:item="{ item, props }">
+                        <v-list-item v-bind="props" :title="null">
+                          <template v-slot:prepend>
+                            <v-checkbox-btn
+                              :model-value="
+                                (settings.META_SELECTED_SOURCES || []).includes(
+                                  item.value,
+                                )
+                              "
+                              color="primary"
+                              tabindex="-1"
+                            ></v-checkbox-btn>
+                          </template>
+                          <v-list-item-title>{{ item.text }}</v-list-item-title>
+                        </v-list-item>
+                      </template>
+                      <template v-if="f.icon" v-slot:prepend>
+                        <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                      </template>
+                    </v-select>
                   </template>
-                  <template v-if="f.icon" v-slot:prepend>
-                    <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                  </template>
-                </v-select>
+                  <book-nav-editor
+                    v-else-if="f.type === 'book_nav'"
+                    :key="f.key + '-book_nav'"
+                    v-model="bookNavList"
+                  ></book-nav-editor>
+                  <scan-ignore-dirs-editor
+                    v-else-if="f.type === 'scan_ignore_dirs'"
+                    :key="f.key + '-scan_ignore_dirs'"
+                    v-model="settings[f.key]"
+                    class="ml-12"
+                  ></scan-ignore-dirs-editor>
+                  <div
+                    v-else-if="f.type === 'address_port'"
+                    :key="f.key + '-address-port'"
+                    class="settings-address-port"
+                  >
+                    <v-text-field
+                      v-model="settings[f.key]"
+                      :label="$t(f.label)"
+                      type="text"
+                      :hint="f.hint ? $t(f.hint) : undefined"
+                      :persistent-hint="!!f.hint"
+                      class="settings-address-input"
+                    >
+                      <template v-if="f.icon" v-slot:prepend>
+                        <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                      </template>
+                    </v-text-field>
+                    <v-text-field
+                      :id="'f-' + f.portKey"
+                      v-model.number="settings[f.portKey]"
+                      :label="$t(f.portLabel)"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      class="settings-port-input"
+                    ></v-text-field>
+                  </div>
+                  <v-text-field
+                    v-else-if="f.type === 'number'"
+                    v-model.number="settings[f.key]"
+                    :key="f.key + '-number'"
+                    :label="$t(f.label)"
+                    type="number"
+                    :min="f.min !== undefined ? f.min : 0"
+                    :max="f.max"
+                  >
+                    <template v-if="f.icon" v-slot:prepend>
+                      <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                    </template>
+                  </v-text-field>
+                  <v-text-field
+                    v-else-if="f.type === 'password'"
+                    v-model="settings[f.key]"
+                    :key="f.key + '-password'"
+                    :label="$t(f.label)"
+                    :type="passwordVisible[f.key] ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    :append-inner-icon="
+                      passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'
+                    "
+                    @click:append-inner="togglePasswordVisible(f.key)"
+                  >
+                    <template v-if="f.icon" v-slot:prepend>
+                      <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                    </template>
+                  </v-text-field>
+                  <v-text-field
+                    v-else
+                    v-model="settings[f.key]"
+                    :key="f.key + '-text'"
+                    :label="$t(f.label)"
+                    type="text"
+                    :hint="f.hint ? $t(f.hint) : undefined"
+                    :persistent-hint="!!f.hint"
+                  >
+                    <template v-if="f.icon" v-slot:prepend>
+                      <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                    </template>
+                  </v-text-field>
+                </div>
               </template>
-              <book-nav-editor
-                v-else-if="f.type === 'book_nav'"
-                :key="f.key + '-book_nav'"
-                v-model="bookNavList"
-              ></book-nav-editor>
-              <scan-ignore-dirs-editor
-                v-else-if="f.type === 'scan_ignore_dirs'"
-                :key="f.key + '-scan_ignore_dirs'"
-                v-model="settings[f.key]"
-                class="ml-12"
-              ></scan-ignore-dirs-editor>
-              <div
-                v-else-if="f.type === 'address_port'"
-                :key="f.key + '-address-port'"
-                class="settings-address-port"
-              >
-                <v-text-field
-                  v-model="settings[f.key]"
-                  :label="$t(f.label)"
-                  type="text"
-                  :hint="f.hint ? $t(f.hint) : undefined"
-                  :persistent-hint="!!f.hint"
-                  class="settings-address-input"
-                >
-                  <template v-if="f.icon" v-slot:prepend>
-                    <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                  </template>
-                </v-text-field>
-                <v-text-field
-                  :id="'f-' + f.portKey"
-                  v-model.number="settings[f.portKey]"
-                  :label="$t(f.portLabel)"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  class="settings-port-input"
-                ></v-text-field>
-              </div>
-              <v-text-field
-                v-else-if="f.type === 'number'"
-                v-model.number="settings[f.key]"
-                :key="f.key + '-number'"
-                :label="$t(f.label)"
-                type="number"
-                min="0"
-              >
-                <template v-if="f.icon" v-slot:prepend>
-                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                </template>
-              </v-text-field>
-              <v-text-field
-                v-else-if="f.type === 'password'"
-                v-model="settings[f.key]"
-                :key="f.key + '-password'"
-                :label="$t(f.label)"
-                :type="passwordVisible[f.key] ? 'text' : 'password'"
-                autocomplete="new-password"
-                :append-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
-                @click:append="togglePasswordVisible(f.key)"
-              >
-                <template v-if="f.icon" v-slot:prepend>
-                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                </template>
-              </v-text-field>
-              <v-text-field
-                v-else
-                v-model="settings[f.key]"
-                :key="f.key + '-text'"
-                :label="$t(f.label)"
-                type="text"
-                :hint="f.hint ? $t(f.hint) : undefined"
-                :persistent-hint="!!f.hint"
-              >
-                <template v-if="f.icon" v-slot:prepend>
-                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
-                </template>
-              </v-text-field>
-              </div>
-            </template>
             </div>
 
-            <template v-for="b in (s.actions || [])">
+            <template v-for="b in s.actions || []" :key="b.label">
               <v-btn
-                :key="b.label"
                 color="primary"
                 rounded
                 :loading="b.action === 'testMailService' && mailTestLoading"
@@ -464,134 +528,178 @@
             </template>
 
             <div class="pl-6" v-if="s.groups && s.groups.length">
-            <template v-for="grp in s.groups">
-              <!-- 父开关本身也能改脏，必须给出 f-<key> 锚点，否则逐项跳转会退回整张卡片 -->
-              <div :key="'w-' + grp.key" :id="'f-' + grp.key">
-              <v-checkbox
-                small
-                hide-details
-                :input-value="isCheckboxInputValue(grp)"
-                :disabled="isFieldLockedBy(grp)"
-                :label="$t(grp.label)"
-                :prepend-icon="grp.icon"
-                @change="onCheckboxChange(grp, $event); $delete(forceOpen, grp.key)"
-              >
-              </v-checkbox>
-              </div>
-              <template v-if="(isCheckboxInputValue(grp) || forceOpen[grp.key]) && !isFieldLockedBy(grp)">
-                <div class="pl-6" :key="grp.key + '-fields'">
-                <template v-for="f in grp.fields">
-                  <div :key="'w-' + f.key" :id="'f-' + f.key">
+              <template v-for="grp in s.groups" :key="grp.key">
+                <!-- 父开关本身也能改脏，必须给出 f-<key> 锚点，否则逐项跳转会退回整张卡片 -->
+                <div :id="'f-' + grp.key">
                   <v-checkbox
-                    small
+                    density="compact"
                     hide-details
-                    v-if="f.type === 'checkbox'"
-                    :prepend-icon="f.icon"
-                    v-model="settings[f.key]"
-                    :key="f.key + '-checkbox'"
-                    :label="$t(f.label)"
-                  ></v-checkbox>
-                  <v-textarea
-                    outlined
-                    v-else-if="f.type === 'textarea'"
-                    :prepend-icon="f.icon"
-                    v-model="settings[f.key]"
-                    :key="f.key"
-                    :label="$t(f.label)"
-                  ></v-textarea>
-                  <div
-                    v-else-if="f.type === 'reading_range'"
-                    :key="f.key + '-reading_range'"
+                    :model-value="isCheckboxInputValue(grp)"
+                    :disabled="isFieldLockedBy(grp)"
+                    :label="$t(grp.label)"
+                    :prepend-icon="grp.icon"
+                    @update:model-value="
+                      onCheckboxChange(grp, $event);
+                      delete forceOpen[grp.key];
+                    "
                   >
-                    <p class="mb-2">{{ defaultReadRangeSummary }}</p>
-                    <v-btn
-                      color="primary"
-                      @click="openDefaultReadRangeDialog"
-                    >
-                      <v-icon left>mdi-book-cog-outline</v-icon>
-                      {{ $t(f.label) }}
-                    </v-btn>
-                  </div>
-                  <v-text-field
-                    v-else-if="f.type === 'number'"
-                    :prepend-icon="f.icon"
-                    v-model.number="settings[f.key]"
-                    :key="f.key + '-number'"
-                    :label="$t(f.label)"
-                    type="number"
-                    min="0"
-                  ></v-text-field>
-                  <v-select
-                    small
-                    v-else-if="f.type === 'select'"
-                    :prepend-icon="f.icon"
-                    v-model="settings[f.key]"
-                    :items="f.items"
-                    :key="f.key + '-select'"
-                    :label="$t(f.label)"
-                    @change="onSelectChange(f, $event)"
-                  ></v-select>
-                  <v-text-field
-                    v-else
-                    :prepend-icon="f.icon"
-                    v-model="settings[f.key]"
-                    :key="f.key + '-text'"
-                    :label="$t(f.label)"
-                    type="text"
-                  ></v-text-field>
+                  </v-checkbox>
+                </div>
+                <template
+                  v-if="
+                    (isCheckboxInputValue(grp) || forceOpen[grp.key]) &&
+                    !isFieldLockedBy(grp)
+                  "
+                >
+                  <div class="pl-6" :key="grp.key + '-fields'">
+                    <template v-for="f in grp.fields" :key="'w-' + f.key">
+                      <div :id="'f-' + f.key" v-if="fieldVisible(f)">
+                        <baidu-pan-auth
+                          v-if="f.type === 'baidu_auth'"
+                          :key="f.key + '-auth'"
+                          :settings="settings"
+                        ></baidu-pan-auth>
+                        <v-checkbox
+                          density="compact"
+                          hide-details
+                          v-else-if="f.type === 'checkbox'"
+                          :prepend-icon="f.icon"
+                          v-model="settings[f.key]"
+                          :key="f.key + '-checkbox'"
+                          :label="$t(f.label)"
+                        ></v-checkbox>
+                        <v-textarea
+                          variant="outlined"
+                          v-else-if="f.type === 'textarea'"
+                          :prepend-inner-icon="f.icon"
+                          v-model="settings[f.key]"
+                          :key="f.key"
+                          :label="$t(f.label)"
+                        ></v-textarea>
+                        <div
+                          v-else-if="f.type === 'reading_range'"
+                          :key="f.key + '-reading_range'"
+                        >
+                          <p class="mb-2">{{ defaultReadRangeSummary }}</p>
+                          <v-btn
+                            color="primary"
+                            @click="openDefaultReadRangeDialog"
+                          >
+                            <v-icon start>mdi-book-cog-outline</v-icon>
+                            {{ $t(f.label) }}
+                          </v-btn>
+                        </div>
+                        <v-text-field
+                          v-else-if="f.type === 'number'"
+                          :prepend-inner-icon="f.icon"
+                          v-model.number="settings[f.key]"
+                          :key="f.key + '-number'"
+                          :label="$t(f.label)"
+                          type="number"
+                          min="0"
+                        ></v-text-field>
+                        <v-text-field
+                          v-else-if="f.type === 'password'"
+                          :prepend-inner-icon="f.icon"
+                          v-model="settings[f.key]"
+                          :key="f.key + '-password'"
+                          :label="$t(f.label)"
+                          :type="passwordVisible[f.key] ? 'text' : 'password'"
+                          autocomplete="new-password"
+                          :append-inner-icon="
+                            passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'
+                          "
+                          @click:append-inner="togglePasswordVisible(f.key)"
+                        ></v-text-field>
+                        <v-btn
+                          v-else-if="f.type === 'action'"
+                          :key="f.key + '-action'"
+                          color="primary"
+                          rounded
+                          class="settings-inline-action"
+                          :loading="isActionLoading(f.action)"
+                          :disabled="isActionLoading(f.action)"
+                          @click="run(f.action)"
+                        >
+                          <v-icon start>{{ f.icon }}</v-icon>{{ $t(f.label) }}
+                        </v-btn>
+                        <v-select
+                          v-else-if="f.type === 'select'"
+                          :prepend-inner-icon="f.icon"
+                          v-model="settings[f.key]"
+                          :items="f.items"
+                          :key="f.key + '-select'"
+                          :label="$t(f.label)"
+                          @update:model-value="onSelectChange(f, $event)"
+                          item-title="text"
+                        ></v-select>
+                        <v-text-field
+                          v-else
+                          :prepend-inner-icon="f.icon"
+                          v-model="settings[f.key]"
+                          :key="f.key + '-text'"
+                          :label="$t(f.label)"
+                          type="text"
+                        ></v-text-field>
+                        <div
+                          v-if="f.tips"
+                          class="text-caption text-medium-emphasis ml-8 mb-3"
+                        >
+                          {{ $t(f.tips) }}
+                        </div>
+                      </div>
+                    </template>
                   </div>
                 </template>
-                </div>
               </template>
-            </template>
             </div>
 
             <template v-if="s.special === 'homepage_cards'">
               <div id="f-HOMEPAGE_CONFIG">
-                <homepage-cards-editor v-if="settingsLoaded" v-model="settings.HOMEPAGE_CONFIG" :modules="moduleState"></homepage-cards-editor>
+                <homepage-cards-editor
+                  v-if="settingsLoaded"
+                  v-model="settings.HOMEPAGE_CONFIG"
+                  :modules="moduleState"
+                ></homepage-cards-editor>
               </div>
             </template>
 
             <template v-if="s.special === 'friends'">
               <div id="f-FRIENDS" class="pl-6">
-              <v-row
-                v-for="(friend, idx) in settings.FRIENDS"
-                :key="'friend-' + friend.href"
-              >
-                <v-col class="py-0" cols="3">
-                  <v-text-field
-                    flat
-                    small
-                    hide-details
-                    single-line
-                    v-model="friend.text"
-                    :label="$t('settings.name')"
-                    type="text"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-0" cols="9">
-                  <v-text-field
-                    flat
-                    small
-                    hide-details
-                    single-line
-                    v-model="friend.href"
-                    :label="$t('settings.link')"
-                    type="text"
-                    append-outer-icon="mdi-delete"
-                    @click:append-outer="settings.FRIENDS.splice(idx, 1)"
-                  ></v-text-field>
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col align="center">
-                  <v-btn
-                    color="primary"
-                    @click="settings.FRIENDS.push({ text: '', href: '' })"
-                    ><v-icon>mdi-plus</v-icon>{{ $t("settings.add") }}</v-btn
-                  >
-                </v-col>
-              </v-row>
+                <v-row
+                  v-for="(friend, idx) in settings.FRIENDS"
+                  :key="'friend-' + friend.href"
+                >
+                  <v-col class="py-0" cols="3">
+                    <v-text-field
+                      hide-details
+                      v-model="friend.text"
+                      :placeholder="$t('settings.name')"
+                      :aria-label="$t('settings.name')"
+                      type="text"
+                    ></v-text-field>
+                  </v-col>
+                  <v-col class="py-0" cols="9">
+                    <v-text-field
+                      hide-details
+                      v-model="friend.href"
+                      :placeholder="$t('settings.link')"
+                      :aria-label="$t('settings.link')"
+                      type="text"
+                      append-inner-icon="mdi-delete"
+                      @click:append-inner="settings.FRIENDS.splice(idx, 1)"
+                    ></v-text-field>
+                  </v-col>
+                </v-row>
+                <v-row>
+                  <v-col align="center">
+                    <v-btn
+                      color="primary"
+                      @click="settings.FRIENDS.push({ text: '', href: '' })"
+                      ><v-icon>mdi-plus</v-icon>{{ $t("settings.add") }}</v-btn
+                    >
+                  </v-col>
+                </v-row>
               </div>
             </template>
 
@@ -599,470 +707,335 @@
               <div id="f-READER_MYDICTS">
                 <reader-dict-editor
                   v-model="settings.READER_MYDICTS"
-                  :mybooks-enabled.sync="settings.READER_DICT_MYBOOKS_ENABLED"
-                  :baike-enabled.sync="settings.READER_DICT_BAIKE_ENABLED"
+                  v-model:mybooks-enabled="settings.READER_DICT_MYBOOKS_ENABLED"
+                  v-model:baike-enabled="settings.READER_DICT_BAIKE_ENABLED"
                 ></reader-dict-editor>
               </div>
             </template>
 
             <template v-if="s.special === 'devices'">
-              <div id="f-DEVICES" class="pl-6">
-              <template v-for="(device, idx) in settings.DEVICES">
-                <div :key="'device-' + idx" class="device-item mb-3">
-                  <v-row>
-                    <v-col class="py-1" cols="3">
-                      <v-text-field
-                        outlined
-                        dense
-                        hide-details="auto"
-                        v-model="device.name"
-                        :label="$t('settings.device_name')"
-                        type="text"
-                        maxlength="64"
-                      ></v-text-field>
-                    </v-col>
-                    <v-col class="py-1" cols="2">
-                      <v-select
-                        outlined
-                        dense
-                        hide-details="auto"
-                        v-model="device.type"
-                        :items="deviceTypes"
-                        :label="$t('settings.device_type')"
-                      ></v-select>
-                    </v-col>
-                    <template v-if="device.type === 'kindle'">
-                      <v-col class="py-1" cols="6">
-                        <v-text-field
-                          outlined
-                          dense
-                          hide-details="auto"
-                          v-model="device.mailbox"
-                          :label="$t('settings.device_mailbox')"
-                          type="email"
-                          placeholder="user@kindle.com"
-                        ></v-text-field>
-                      </v-col>
-                    </template>
-                    <template v-else-if="device.type === 'ftp'">
-                      <v-col class="py-1" cols="3">
-                        <v-text-field
-                          outlined
-                          dense
-                          hide-details="auto"
-                          v-model="device.ip"
-                          :label="$t('settings.device_ip')"
-                          type="text"
-                          placeholder="192.168.1.100"
-                        ></v-text-field>
-                      </v-col>
-                      <v-col class="py-1" cols="2">
-                        <v-text-field
-                          outlined
-                          dense
-                          hide-details="auto"
-                          v-model.number="device.port"
-                          :label="$t('settings.device_port')"
-                          type="number"
-                          placeholder="21"
-                        ></v-text-field>
-                      </v-col>
-                    </template>
-                    <template v-else>
-                      <v-col class="py-1" cols="2">
-                        <v-text-field
-                          outlined
-                          dense
-                          hide-details="auto"
-                          v-model="device.ip"
-                          :label="$t('settings.device_ip')"
-                          type="text"
-                          placeholder="192.168.1.100"
-                        ></v-text-field>
-                      </v-col>
-                      <v-col class="py-1" cols="2">
-                        <v-text-field
-                          outlined
-                          dense
-                          hide-details="auto"
-                          v-model.number="device.port"
-                          :label="$t('settings.device_port')"
-                          type="number"
-                          placeholder="8080"
-                        ></v-text-field>
-                      </v-col>
-                      <v-col class="py-1" cols="2">
-                        <v-select
-                          outlined
-                          dense
-                          hide-details="auto"
-                          v-model="device.schema"
-                          :items="deviceSchemas"
-                          :label="$t('settings.device_schema')"
-                        ></v-select>
-                      </v-col>
-                    </template>
-                    <v-col class="py-1" cols="auto" align-self="center">
-                      <v-btn icon small :aria-label="$t('common.delete')" @click="settings.DEVICES.splice(idx, 1)">
-                        <v-icon>mdi-delete</v-icon>
-                      </v-btn>
-                    </v-col>
-                  </v-row>
-                  <v-row v-if="device.type === 'ftp'">
-                    <v-col class="py-1" cols="3"></v-col>
-                    <v-col class="py-1" cols="2">
-                      <v-text-field
-                        outlined
-                        dense
-                        hide-details="auto"
-                        v-model="device.ftp_username"
-                        :label="$t('settings.device_ftp_username')"
-                        type="text"
-                        autocomplete="off"
-                        :placeholder="$t('book.ftpAnonymousHint')"
-                      ></v-text-field>
-                    </v-col>
-                    <v-col class="py-1" cols="2">
-                      <v-text-field
-                        outlined
-                        dense
-                        hide-details="auto"
-                        v-model="device.ftp_password"
-                        :label="$t('settings.device_ftp_password')"
-                        type="password"
-                        autocomplete="new-password"
-                      ></v-text-field>
-                    </v-col>
-                    <v-col class="py-1" cols="3">
-                      <v-text-field
-                        outlined
-                        dense
-                        hide-details="auto"
-                        v-model="device.ftp_path"
-                        :label="$t('settings.device_ftp_path')"
-                        type="text"
-                        placeholder="/books"
-                      ></v-text-field>
-                    </v-col>
-                  </v-row>
-                </div>
-              </template>
-              <v-row>
-                <v-col align="center">
-                  <v-btn
-                    color="primary"
-                    @click="
-                      settings.DEVICES.push({
-                        name: $t('settings.default_reader_name'),
-                        type: 'duokan',
-                        ip: '',
-                        port: 12121,
-                        schema: 'http',
-                      })
-                    "
-                  >
-                    <v-icon>mdi-plus</v-icon>{{ $t("settings.add") }}
-                  </v-btn>
-                </v-col>
-              </v-row>
+              <div id="f-DEVICES" class="pl-sm-6">
+                <DeviceListEditor
+                  v-model="settings.DEVICES"
+                  :device-types="deviceTypes"
+                  :device-schemas="deviceSchemas"
+                />
               </div>
             </template>
 
             <template v-if="s.special === 'bookbarn'">
               <p>{{ $t("settings.book_barn_description") }}</p>
               <div class="pl-6">
-              <div id="f-ENABLE_BOOKBARN">
-              <v-checkbox
-                small
-                hide-details
-                v-model="settings['ENABLE_BOOKBARN']"
-                :key="'ENABLE_BOOKBARN'"
-                :label="$t('settings.bookbarn_enable')"
-              ></v-checkbox>
-              </div>
-              <div id="f-BOOKBARN_TOKEN">
-              <v-text-field
-                flat
-                small
-                v-model="settings['BOOKBARN_TOKEN']"
-                :label="$t('settings.bookbarn_token')"
-                type="text"
-                :disabled="true"
-              ></v-text-field>
-              </div>
-              <v-btn
-                color="primary"
-                :disabled="!settings['ENABLE_BOOKBARN'] || appliedToken"
-                style="margin-bottom: 24px"
-                @click="applyBookbarnToken"
-              >
-                <v-icon>mdi-key</v-icon>{{ $t("settings.bookbarn_apply_token") }}
-              </v-btn>
+                <div id="f-ENABLE_BOOKBARN">
+                  <v-checkbox
+                    density="compact"
+                    hide-details
+                    v-model="settings['ENABLE_BOOKBARN']"
+                    :key="'ENABLE_BOOKBARN'"
+                    :label="$t('settings.bookbarn_enable')"
+                  ></v-checkbox>
+                </div>
+                <div id="f-BOOKBARN_TOKEN">
+                  <v-text-field
+                    v-model="settings['BOOKBARN_TOKEN']"
+                    :label="$t('settings.bookbarn_token')"
+                    type="text"
+                    :disabled="true"
+                  ></v-text-field>
+                </div>
+                <v-btn
+                  color="primary"
+                  :disabled="!settings['ENABLE_BOOKBARN'] || appliedToken"
+                  style="margin-bottom: 24px"
+                  @click="applyBookbarnToken"
+                >
+                  <v-icon>mdi-key</v-icon
+                  >{{ $t("settings.bookbarn_apply_token") }}
+                </v-btn>
               </div>
             </template>
 
             <template v-if="s.special === 'ai_capabilities'">
               <p>{{ $t("settings.ai_capabilities_description") }}</p>
               <div class="pl-6">
-              <div id="f-AI_ENABLED">
-              <v-checkbox
-                small
-                hide-details
-                v-model="settings['AI_ENABLED']"
-                :key="'AI_ENABLED'"
-                :label="$t('settings.ai_enabled')"
-              ></v-checkbox>
-              </div>
-              <div id="f-AI_DEEPSEEK_API_KEY">
-              <v-text-field
-                :disabled="!settings['AI_ENABLED']"
-                :prepend-icon="'mdi-key'"
-                v-model="settings['AI_DEEPSEEK_API_KEY']"
-                :label="$t('settings.ai_api_key')"
-                :placeholder="$t('settings.ai_api_key_description')"
-                type="text"
-                :rules="apiKeyRules"
-                :maxlength="128"
-              ></v-text-field>
-              </div>
-              <div id="f-AI_API_URL">
-              <v-text-field
-                :disabled="!settings['AI_ENABLED']"
-                :prepend-icon="'mdi-link'"
-                v-model="settings['AI_API_URL']"
-                :label="$t('settings.ai_api_url')"
-                :placeholder="$t('settings.ai_api_url_description')"
-                type="text"
-                :rules="[urlRule]"
-                :maxlength="512"
-              ></v-text-field>
-              </div>
-              <div id="f-AI_MODEL">
-              <v-text-field
-                :disabled="!settings['AI_ENABLED']"
-                :prepend-icon="'mdi-function'"
-                v-model="settings['AI_MODEL']"
-                :label="$t('settings.ai_model')"
-                :placeholder="$t('settings.ai_model_description')"
-                type="text"
-                :rules="[modelNameRule]"
-                :maxlength="128"
-              ></v-text-field>
-              </div>
-              <div id="f-AI_MCP_TOKEN">
-              <v-text-field
-                :prepend-icon="'mdi-key'"
-                v-model="settings['AI_MCP_TOKEN']"
-                :label="$t('settings.ai_mcp_token')"
-                type="text"
-                :append-icon="'mdi-refresh'"
-                @click:append="generateMCPToken"
-                readonly
-              ></v-text-field>
-              </div>
-              <v-btn
-                :disabled="!settings['AI_ENABLED'] || testingAI"
-                color="green"
-                class="white--text mt-3"
-                @click="testAISettings"
-              >
-                <span v-if="testingAI" class="flex items-center gap-2">
-                  <img :src="site_url + '/icons/loading.svg'" width="20" height="20" alt="" />
-                  {{ $t('settings.testing') }}
-                </span>
-                <span v-else>{{ $t('settings.test_ai_settings') }}</span>
-              </v-btn>
-              <v-divider class="my-4"></v-divider>
-              <div id="f-AI_ALLOW_SET_CATEGORY">
-              <v-checkbox
-                small
-                hide-details
-                :disabled="!settings['AI_ENABLED']"
-                v-model="settings['AI_ALLOW_SET_CATEGORY']"
-                :key="'AI_ALLOW_SET_CATEGORY'"
-                :label="$t('settings.ai_allow_set_category')"
-                class="mb-3"
-                prepend-icon="mdi-scatter-plot-outline"
-              ></v-checkbox>
-              </div>
-              <v-divider class="my-4"></v-divider>
-              <div v-if="aiPromptDefault" id="f-AI_FILL_PROMPT">
-              <p class="text-caption mb-2">{{ $t("settings.ai_fill_prompt_description") }}</p>
-              <v-textarea
-                :value="settings['AI_FILL_PROMPT'] || aiPromptDefault"
-                :disabled="!settings['AI_ENABLED']"
-                :label="$t('settings.ai_fill_prompt')"
-                :rows="12"
-                auto-grow
-                outlined
-                hide-details
-                :maxlength="20000"
-                class="mt-2"
-                @input="settings['AI_FILL_PROMPT'] = $event"
-              ></v-textarea>
-              <div class="d-flex align-center mt-2">
+                <div id="f-AI_ENABLED">
+                  <v-checkbox
+                    density="compact"
+                    hide-details
+                    v-model="settings['AI_ENABLED']"
+                    :key="'AI_ENABLED'"
+                    :label="$t('settings.ai_enabled')"
+                  ></v-checkbox>
+                </div>
+                <div id="f-AI_DEEPSEEK_API_KEY">
+                  <v-text-field
+                    :disabled="!settings['AI_ENABLED']"
+                    :prepend-inner-icon="'mdi-key'"
+                    v-model="settings['AI_DEEPSEEK_API_KEY']"
+                    :label="$t('settings.ai_api_key')"
+                    :placeholder="$t('settings.ai_api_key_description')"
+                    type="text"
+                    :rules="apiKeyRules"
+                    :maxlength="128"
+                  ></v-text-field>
+                </div>
+                <div id="f-AI_API_URL">
+                  <v-text-field
+                    :disabled="!settings['AI_ENABLED']"
+                    :prepend-inner-icon="'mdi-link'"
+                    v-model="settings['AI_API_URL']"
+                    :label="$t('settings.ai_api_url')"
+                    :placeholder="$t('settings.ai_api_url_description')"
+                    type="text"
+                    :rules="[urlRule]"
+                    :maxlength="512"
+                  ></v-text-field>
+                </div>
+                <div id="f-AI_MODEL">
+                  <v-text-field
+                    :disabled="!settings['AI_ENABLED']"
+                    :prepend-inner-icon="'mdi-function'"
+                    v-model="settings['AI_MODEL']"
+                    :label="$t('settings.ai_model')"
+                    :placeholder="$t('settings.ai_model_description')"
+                    type="text"
+                    :rules="[modelNameRule]"
+                    :maxlength="128"
+                  ></v-text-field>
+                </div>
+                <div id="f-AI_MCP_TOKEN">
+                  <v-text-field
+                    :prepend-inner-icon="'mdi-key'"
+                    v-model="settings['AI_MCP_TOKEN']"
+                    :label="$t('settings.ai_mcp_token')"
+                    type="text"
+                    :append-inner-icon="'mdi-refresh'"
+                    @click:append-inner="generateMCPToken"
+                    readonly
+                  ></v-text-field>
+                </div>
                 <v-btn
-                  small
-                  text
-                  color="primary"
-                  :disabled="!settings['AI_ENABLED']"
-                  @click="resetAIFillPrompt"
+                  :disabled="!settings['AI_ENABLED'] || testingAI"
+                  color="success"
+                  class="text-white mt-3"
+                  @click="testAISettings"
                 >
-                  <v-icon left>mdi-refresh</v-icon>{{ $t("settings.ai_fill_prompt_reset") }}
+                  <span v-if="testingAI" class="flex items-center gap-2">
+                    <img
+                      :src="site_url + '/icons/loading.svg'"
+                      width="20"
+                      height="20"
+                      alt=""
+                    />
+                    {{ $t("settings.testing") }}
+                  </span>
+                  <span v-else>{{ $t("settings.test_ai_settings") }}</span>
                 </v-btn>
-                <span class="text-caption grey--text ml-3">
-                  {{ settings['AI_FILL_PROMPT'] ? $t("settings.ai_fill_prompt_custom") : $t("settings.ai_fill_prompt_effective") }}
-                </span>
-              </div>
-              </div>
-              <v-divider class="my-4"></v-divider>
-              <h3 class="text-subtitle-1 mb-2">{{ $t("settings.mynexus_title") }}</h3>
-              <p class="text-caption">{{ $t("settings.mynexus_description") }}</p>
-              <div id="f-ENABLE_MYNEXUS">
-              <v-checkbox
-                small
-                hide-details
-                v-model="settings['ENABLE_MYNEXUS']"
-                :key="'ENABLE_MYNEXUS'"
-                :label="$t('settings.mynexus_enabled')"
-                class="mb-2"
-              ></v-checkbox>
-              </div>
-              <div id="f-MYNEXUS_URL">
-              <v-text-field
-                :disabled="!settings['ENABLE_MYNEXUS']"
-                v-model="settings['MYNEXUS_URL']"
-                prepend-icon="mdi-link"
-                :label="$t('settings.mynexus_url')"
-                :placeholder="$t('settings.mynexus_url_hint')"
-                type="url"
-              ></v-text-field>
-              </div>
-              <div id="f-MYNEXUS_TOKEN">
-              <v-text-field
-                :disabled="!settings['ENABLE_MYNEXUS']"
-                v-model="settings['MYNEXUS_TOKEN']"
-                prepend-icon="mdi-key"
-                :label="$t('settings.mynexus_token')"
-                :placeholder="$t('settings.mynexus_token_hint')"
-                type="text"
-                autocomplete="new-password"
-              ></v-text-field>
-              </div>
-              <v-btn
-                :disabled="!settings['ENABLE_MYNEXUS'] || testingMynexus"
-                color="primary"
-                class="mt-2"
-                @click="testMyNexusConnection"
-              >
-                <span v-if="testingMynexus">{{ $t("settings.testing") }}</span>
-                <span v-else>{{ $t("settings.mynexus_test") }}</span>
-              </v-btn>
+                <v-divider class="my-4"></v-divider>
+                <div id="f-AI_ALLOW_SET_CATEGORY">
+                  <v-checkbox
+                    density="compact"
+                    hide-details
+                    :disabled="!settings['AI_ENABLED']"
+                    v-model="settings['AI_ALLOW_SET_CATEGORY']"
+                    :key="'AI_ALLOW_SET_CATEGORY'"
+                    :label="$t('settings.ai_allow_set_category')"
+                    class="mb-3"
+                    prepend-icon="mdi-scatter-plot-outline"
+                  ></v-checkbox>
+                </div>
+                <v-divider class="my-4"></v-divider>
+                <div v-if="aiPromptDefault" id="f-AI_FILL_PROMPT">
+                  <p class="text-caption mb-2">
+                    {{ $t("settings.ai_fill_prompt_description") }}
+                  </p>
+                  <v-textarea
+                    :model-value="settings['AI_FILL_PROMPT'] || aiPromptDefault"
+                    :disabled="!settings['AI_ENABLED']"
+                    :label="$t('settings.ai_fill_prompt')"
+                    :rows="12"
+                    auto-grow
+                    variant="outlined"
+                    hide-details
+                    :maxlength="20000"
+                    class="mt-2"
+                    @update:model-value="settings['AI_FILL_PROMPT'] = $event"
+                  ></v-textarea>
+                  <div class="d-flex align-center mt-2">
+                    <v-btn
+                      size="small"
+                      variant="text"
+                      color="primary"
+                      :disabled="!settings['AI_ENABLED']"
+                      @click="resetAIFillPrompt"
+                    >
+                      <v-icon start>mdi-refresh</v-icon
+                      >{{ $t("settings.ai_fill_prompt_reset") }}
+                    </v-btn>
+                    <span class="text-caption text-medium-emphasis ml-3">
+                      {{
+                        settings["AI_FILL_PROMPT"]
+                          ? $t("settings.ai_fill_prompt_custom")
+                          : $t("settings.ai_fill_prompt_effective")
+                      }}
+                    </span>
+                  </div>
+                </div>
+                <v-divider class="my-4"></v-divider>
+                <h3 class="text-subtitle-1 mb-2">
+                  {{ $t("settings.mynexus_title") }}
+                </h3>
+                <p class="text-caption">
+                  {{ $t("settings.mynexus_description") }}
+                </p>
+                <div id="f-ENABLE_MYNEXUS">
+                  <v-checkbox
+                    density="compact"
+                    hide-details
+                    v-model="settings['ENABLE_MYNEXUS']"
+                    :key="'ENABLE_MYNEXUS'"
+                    :label="$t('settings.mynexus_enabled')"
+                    class="mb-2"
+                  ></v-checkbox>
+                </div>
+                <div id="f-MYNEXUS_URL">
+                  <v-text-field
+                    :disabled="!settings['ENABLE_MYNEXUS']"
+                    v-model="settings['MYNEXUS_URL']"
+                    prepend-inner-icon="mdi-link"
+                    :label="$t('settings.mynexus_url')"
+                    :placeholder="$t('settings.mynexus_url_hint')"
+                    type="url"
+                  ></v-text-field>
+                </div>
+                <div id="f-MYNEXUS_TOKEN">
+                  <v-text-field
+                    :disabled="!settings['ENABLE_MYNEXUS']"
+                    v-model="settings['MYNEXUS_TOKEN']"
+                    prepend-inner-icon="mdi-key"
+                    :label="$t('settings.mynexus_token')"
+                    :placeholder="$t('settings.mynexus_token_hint')"
+                    type="text"
+                    autocomplete="new-password"
+                  ></v-text-field>
+                </div>
+                <v-btn
+                  :disabled="!settings['ENABLE_MYNEXUS'] || testingMynexus"
+                  color="primary"
+                  class="mt-2"
+                  @click="testMyNexusConnection"
+                >
+                  <span v-if="testingMynexus">{{
+                    $t("settings.testing")
+                  }}</span>
+                  <span v-else>{{ $t("settings.mynexus_test") }}</span>
+                </v-btn>
               </div>
             </template>
 
             <template v-if="s.special === 'socials'">
               <div class="pl-6">
-              <v-combobox
-                v-model="settings.SOCIALS"
-                :items="sns_items"
-                :label="$t('settings.select_socials')"
-                hide-selected
-                multiple
-                small-chips
-                @change="ensureSettingKeysReactive"
-              >
-                <template v-slot:selection="{ attrs, item, parent, selected }">
-                  <v-chip
-                    v-bind="attrs"
-                    color="green lighten-3"
-                    :input-value="selected"
-                    label
-                    small
-                  >
-                    <span class="pr-2"> {{ item.text }} </span>
-                    <v-icon small @click="parent.selectItem(item)"
-                      >mdi-close</v-icon
+                <v-combobox
+                  v-model="settings.SOCIALS"
+                  :items="sns_items"
+                  :label="$t('settings.select_socials')"
+                  item-title="text"
+                  hide-selected
+                  multiple
+                  @update:model-value="ensureSettingKeysInitialized"
+                  chips
+                >
+                  <template v-slot:chip="{ props, item }">
+                    <v-chip v-bind="props" color="success" label size="small">
+                      <span class="pr-2"> {{ item.text }} </span>
+                    </v-chip>
+                  </template>
+                </v-combobox>
+                <v-row
+                  v-for="s2 in settings.SOCIALS"
+                  :key="'social-' + s2.value"
+                >
+                  <v-col class="py-0" cols="12" sm="2">
+                    <v-list-subheader
+                      class="px-0 pt-4"
+                      :class="$vuetify.display.smAndUp ? 'float-right' : ''"
                     >
-                  </v-chip>
-                </template>
-              </v-combobox>
-              <v-row v-for="s2 in settings.SOCIALS" :key="'social-' + s2.value">
-                <v-col class="py-0" cols="12" sm="2">
-                  <v-subheader
-                    class="px-0 pt-4"
-                    :class="$vuetify.breakpoint.smAndUp ? 'float-right' : ''"
-                  >
-                    {{ s2.text }}
-                    <template v-if="s2.link">
-                      (<a @click="showSNSConfig(s2)">{{
-                        $t("settings.description")
-                      }}</a
-                      >)
-                    </template>
-                  </v-subheader>
-                </v-col>
-                <v-col class="py-0" cols="12" sm="3">
-                  <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY'">
-                  <v-text-field
-                    small
-                    hide-details
-                    single-line
-                    v-model="
-                      settings['SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY']
-                    "
-                    :label="Key"
-                    placeholder="Key/AppID"
-                    type="text"
-                  ></v-text-field>
-                  </div>
-                </v-col>
-                <v-col class="py-0" cols="12" sm="7">
-                  <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'">
-                  <v-text-field
-                    small
-                    hide-details
-                    single-line
-                    v-model="
-                      settings[
-                        'SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'
-                      ]
-                    "
-                    :label="Secert"
-                    placeholder="Secret"
-                    type="text"
-                  ></v-text-field>
-                  </div>
-                </v-col>
-              </v-row>
+                      {{ s2.text }}
+                      <template v-if="s2.link">
+                        (<a @click="showSNSConfig(s2)">{{
+                          $t("settings.description")
+                        }}</a
+                        >)
+                      </template>
+                    </v-list-subheader>
+                  </v-col>
+                  <v-col class="py-0" cols="12" sm="3">
+                    <div
+                      :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY'"
+                    >
+                      <v-text-field
+                        hide-details
+                        v-model="
+                          settings[
+                            'SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY'
+                          ]
+                        "
+                        placeholder="Key/AppID"
+                        aria-label="Key"
+                        type="text"
+                      ></v-text-field>
+                    </div>
+                  </v-col>
+                  <v-col class="py-0" cols="12" sm="7">
+                    <div
+                      :id="
+                        'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'
+                      "
+                    >
+                      <v-text-field
+                        hide-details
+                        v-model="
+                          settings[
+                            'SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'
+                          ]
+                        "
+                        placeholder="Secret"
+                        aria-label="Secret"
+                        type="text"
+                      ></v-text-field>
+                    </div>
+                  </v-col>
+                </v-row>
               </div>
             </template>
 
             <template v-if="s.special === 'trash'">
               <div class="text-center">
                 <p v-html="$t('settings.trash_description')"></p>
-                <div style="font-size: 1.2em; margin-bottom: 8px">
+                <div class="settings-trash-size-row">
                   {{ $t("settings.trash_calibre_size") }}
-                  <span style="font-weight: bold; color: #1976d2">{{
+                  <span class="settings-trash-size-value">{{
                     trashSizeTexts.trash
                   }}</span>
                 </div>
-                <div style="font-size: 1.2em; margin-bottom: 16px">
+                <div
+                  class="settings-trash-size-row settings-trash-size-row--last"
+                >
                   {{ $t("settings.trash_upload_size") }}
-                  <span style="font-weight: bold; color: #1976d2">{{
+                  <span class="settings-trash-size-value">{{
                     trashSizeTexts.upload
                   }}</span>
                 </div>
                 <v-btn
-                  color="red"
-                  dark
+                  color="error"
                   @click="trashConfirmDialog = true"
-                  style="margin-bottom: 24px"
+                  class="text-white mb-6"
                   :disabled="
                     trashSizes.trash + trashSizes.upload <= 10 * 1048576
                   "
                 >
-                  <v-icon>mdi-delete</v-icon>{{ $t("settings.trash_clear_button") }}
+                  <v-icon>mdi-delete</v-icon
+                  >{{ $t("settings.trash_clear_button") }}
                 </v-btn>
                 <p class="mt-2">
                   <nuxt-link to="/admin/trash">{{
@@ -1075,21 +1048,23 @@
             <template v-if="s.special === 'perf'">
               <div class="pl-6">
                 <div id="f-PERFORMANCE_MODE">
-                <v-checkbox
-                  small
-                  v-model="liteMode"
-                  prepend-icon="mdi-speedometer"
-                  :label="$t('settings.perf_mode_lite')"
-                  :hint="$t('settings.perf_mode_hint')"
-                  persistent-hint
-                  @change="forceLiteGroups = false"
-                ></v-checkbox>
+                  <v-checkbox
+                    density="compact"
+                    v-model="liteMode"
+                    prepend-icon="mdi-speedometer"
+                    :label="$t('settings.perf_mode_lite')"
+                    :hint="$t('settings.perf_mode_hint')"
+                    persistent-hint
+                    @update:model-value="forceLiteGroups = false"
+                  ></v-checkbox>
                 </div>
-                <div v-if="liteMode || forceLiteGroups" style="padding-left: 32px">
+                <div
+                  v-if="liteMode || forceLiteGroups"
+                  style="padding-left: 32px"
+                >
                   <div v-for="key in liteGroups" :key="key" :id="'f-' + key">
                     <v-checkbox
-                      small
-                      dense
+                      density="compact"
                       v-model="settings[key]"
                       :label="$t('settings.' + key.toLowerCase())"
                       :hint="$t('settings.' + key.toLowerCase() + '_hint')"
@@ -1098,95 +1073,141 @@
                   </div>
                 </div>
                 <div id="f-THUMB_CACHE">
-                <v-checkbox
-                  small
-                  v-model="thumbCache"
-                  prepend-icon="mdi-image-multiple-outline"
-                  :label="$t('settings.thumb_cache')"
-                  :hint="$t('settings.thumb_cache_hint')"
-                  persistent-hint
-                  @change="forceCacheSize = false"
-                ></v-checkbox>
+                  <v-checkbox
+                    density="compact"
+                    v-model="thumbCache"
+                    prepend-icon="mdi-image-multiple-outline"
+                    :label="$t('settings.thumb_cache')"
+                    :hint="$t('settings.thumb_cache_hint')"
+                    persistent-hint
+                    @update:model-value="forceCacheSize = false"
+                  ></v-checkbox>
                 </div>
-                <div v-if="thumbCache || forceCacheSize" style="padding-left: 32px; padding-top: 14px">
+                <div
+                  v-if="thumbCache || forceCacheSize"
+                  style="padding-left: 32px; padding-top: 14px"
+                >
                   <div id="f-CACHE_MAX_MB">
-                  <v-select
-                    v-model="cacheMaxMb"
-                    :items="cacheSizeItems"
-                    :label="$t('settings.thumb_cache_size')"
-                    dense
-                    style="max-width: 240px"
-                  ></v-select>
+                    <v-select
+                      v-model="cacheMaxMb"
+                      :items="cacheSizeItems"
+                      :label="$t('settings.thumb_cache_size')"
+                      style="max-width: 240px"
+                      item-title="text"
+                    ></v-select>
                   </div>
                 </div>
               </div>
             </template>
 
+            <template v-if="s.special === 'export'">
+              <div id="f-DATA_EXPORT" class="pl-6">
+                <p class="mb-3">{{ $t("settings.export_description") }}</p>
+                <v-select
+                  v-model="exportFormat"
+                  :items="exportFormatItems"
+                  :label="$t('settings.export_format')"
+                  :disabled="exporting"
+                  item-title="text"
+                  style="max-width: 260px"
+                ></v-select>
+                <v-btn
+                  color="primary"
+                  :loading="exporting"
+                  :disabled="exporting"
+                  @click="exportData"
+                >
+                  <v-icon start>mdi-download</v-icon
+                  >{{ $t("settings.export_button") }}
+                </v-btn>
+                <div v-if="exportError" class="text-error text-caption mt-2">
+                  {{ exportError }}
+                </div>
+                <div class="text-caption text-medium-emphasis mt-2">
+                  {{ $t("settings.export_hint") }}
+                </div>
+              </div>
+            </template>
+
+            <template v-if="s.special === 'book_explore_index'">
+              <book-explore-index-status
+                ref="exploreIndexStatus"
+                :enabled="settings.ENABLE_BOOK_EXPLORE_INDEX === true"
+                :ensure-enabled="ensureExploreIndexEnabled"
+                @cleared="onExploreIndexCleared"
+              ></book-explore-index-status>
+            </template>
+
             <template v-if="s.special === 'stamp'">
               <div class="pl-6">
-              <div id="f-ENABLE_STAMP_FEATURE">
-              <v-checkbox
-                small
-                hide-details
-                v-model="settings['ENABLE_STAMP_FEATURE']"
-                :label="$t('settings.enable_stamp_feature')"
-                prepend-icon="mdi-picture-in-picture-bottom-right-outline"
-              ></v-checkbox>
-              </div>
-              <div v-if="settings['ENABLE_STAMP_FEATURE']" style="margin-top: 16px; margin-left: 16px;">
-                <v-row align="top">
-                  <v-col cols="12" sm="6">
-                    <p class="mb-2">{{ $t('settings.stamp_image_label') }}</p>
-                    <div style="position: relative; width: 200px; height: 200px;">
-                      <v-img
-                        :src="stampPreviewUrl"
-                        width="200"
-                        height="200"
-                        style="border: 1px solid #ddd;"
-                        contain
+                <div id="f-ENABLE_STAMP_FEATURE">
+                  <v-checkbox
+                    density="compact"
+                    hide-details
+                    v-model="settings['ENABLE_STAMP_FEATURE']"
+                    :label="$t('settings.enable_stamp_feature')"
+                    prepend-icon="mdi-picture-in-picture-bottom-right-outline"
+                  ></v-checkbox>
+                </div>
+                <div
+                  v-if="settings['ENABLE_STAMP_FEATURE']"
+                  style="margin-top: 16px; margin-left: 16px"
+                >
+                  <v-row align="top">
+                    <v-col cols="12" sm="6">
+                      <p class="mb-2">{{ $t("settings.stamp_image_label") }}</p>
+                      <div
+                        style="position: relative; width: 200px; height: 200px"
                       >
-                        <template v-slot:placeholder>
-                          <v-row
-                            class="fill-height ma-0"
-                            align="center"
-                            justify="center"
-                          >
-                            <v-icon size="80" color="grey lighten-2">mdi-image</v-icon>
-                          </v-row>
-                        </template>
-                      </v-img>
-                      <v-btn
-                        absolute
-                        bottom
-                        right
-                        fab
-                        small
-                        color="primary"
-                        @click="openStampFileDialog"
-                        style="margin: 8px;"
-                      >
-                        <v-icon>mdi-upload</v-icon>
-                      </v-btn>
-                      <input
-                        ref="stampFileInput"
-                        type="file"
-                        accept=".png"
-                        style="display: none"
-                        @change="uploadStampImage"
-                      />
-                    </div>
-                    <p class="text-caption mt-2">
-                      {{ $t('settings.stamp_image_hint') }}
-                    </p>
-                  </v-col>
-                </v-row>
-              </div>
+                        <v-img
+                          :src="stampPreviewUrl"
+                          width="200"
+                          height="200"
+                          class="settings-stamp-preview"
+                        >
+                          <template v-slot:placeholder>
+                            <v-row
+                              class="fill-height ma-0"
+                              align="center"
+                              justify="center"
+                            >
+                              <v-icon size="80" class="text-disabled"
+                                >mdi-image</v-icon
+                              >
+                            </v-row>
+                          </template>
+                        </v-img>
+                        <v-btn
+                          icon
+                          size="small"
+                          color="primary"
+                          class="position-absolute bottom-0 right-0"
+                          @click="openStampFileDialog"
+                          style="margin: 8px"
+                          variant="text"
+                        >
+                          <v-icon>mdi-upload</v-icon>
+                        </v-btn>
+                        <input
+                          ref="stampFileInput"
+                          type="file"
+                          accept=".png"
+                          style="display: none"
+                          @change="uploadStampImage"
+                        />
+                      </div>
+                      <p class="text-caption mt-2">
+                        {{ $t("settings.stamp_image_hint") }}
+                      </p>
+                    </v-col>
+                  </v-row>
+                </div>
               </div>
             </template>
 
             <template v-if="s.special === 'ssl'">
               <div class="pl-6">
-              <ssl-manager />
+                <ssl-manager />
               </div>
             </template>
           </v-card-text>
@@ -1195,7 +1216,7 @@
     </template>
 
     <v-card
-      class="my-2 elevation-4"
+      class="my-2"
       v-if="!searchQuery && activeGroup === 'ops' && thanksToNames.length > 0"
     >
       <v-card-title
@@ -1206,14 +1227,24 @@
         @keydown.enter.prevent="thanksToShow = !thanksToShow"
         @keydown.space.prevent="thanksToShow = !thanksToShow"
       >
-        <v-btn @click.once="thanksToShow = !thanksToShow" icon aria-hidden="true" tabindex="-1">
+        <v-btn
+          @click.once="thanksToShow = !thanksToShow"
+          icon
+          aria-hidden="true"
+          tabindex="-1"
+          variant="text"
+        >
           <v-icon>{{
             thanksToShow ? "mdi-chevron-down" : "mdi-chevron-up"
           }}</v-icon>
         </v-btn>
-        <v-icon color="red" small class="thanks-heart-icon mr-1">mdi-heart</v-icon>
+        <v-icon color="error" size="small" class="thanks-heart-icon mr-1"
+          >mdi-heart</v-icon
+        >
         {{ $t("settings.thanksTo") }}
-        <v-icon color="red" small class="thanks-heart-icon ml-1">mdi-heart</v-icon>
+        <v-icon color="error" size="small" class="thanks-heart-icon ml-1"
+          >mdi-heart</v-icon
+        >
       </v-card-title>
       <v-expand-transition>
         <v-card-text v-show="thanksToShow" style="padding: 0">
@@ -1221,7 +1252,12 @@
             <div class="thanks-to-section">
               <p class="thanks-to-desc">{{ $t("settings.thanksToDesc") }}</p>
               <div class="thanks-to-names">
-                <span v-for="(name, idx) in thanksToNames" :key="idx" class="thanks-to-chip">{{ name }}</span>
+                <span
+                  v-for="(name, idx) in thanksToNames"
+                  :key="idx"
+                  class="thanks-to-chip"
+                  >{{ name }}</span
+                >
               </div>
             </div>
           </div>
@@ -1246,7 +1282,7 @@
       v-model="restartConfirmDialog"
       type="confirm"
       :title="$t('settings.restart_confirm_title')"
-      color="orange darken-4"
+      color="warning"
       confirm-dark
       max-width="400"
       :confirm-text="$t('settings.restart_confirm_button')"
@@ -1259,7 +1295,7 @@
       v-model="unsavedLeaveDialog"
       type="confirm"
       :title="$t('settings.unsaved_leave_title')"
-      color="orange darken-4"
+      color="warning"
       confirm-dark
       max-width="420"
       :confirm-text="$t('settings.unsaved_leave_confirm_button')"
@@ -1283,16 +1319,28 @@
         :class="{ 'is-clickable': dirtyCount > 0 }"
         :tabindex="dirtyCount > 0 ? 0 : -1"
         :aria-disabled="dirtyCount > 0 ? null : 'true'"
-        :title="dirtyCount > 0 ? $t('settings.unsaved_jump_tip', { n: dirtyCount }) : null"
+        :title="
+          dirtyCount > 0
+            ? $t('settings.unsaved_jump_tip', { n: dirtyCount })
+            : null
+        "
         :aria-describedby="dirtyCount > 0 ? 'settings-dirty-jump-tip' : null"
         @click="jumpToNextDirty"
       >
-        <v-icon small :color="dirtyCount > 0 ? 'orange' : 'green'" class="mr-2">
+        <v-icon
+          size="small"
+          :color="dirtyCount > 0 ? 'warning' : 'success'"
+          class="mr-2"
+        >
           {{ dirtyCount > 0 ? "mdi-pencil-box-outline" : "mdi-check-circle" }}
         </v-icon>
         <span
           class="text-caption"
-          :class="dirtyCount > 0 ? 'orange--text font-weight-bold' : 'grey--text'"
+          :class="
+            dirtyCount > 0
+              ? 'text-warning font-weight-bold'
+              : 'text-medium-emphasis'
+          "
         >
           {{
             dirtyCount > 0
@@ -1301,17 +1349,23 @@
           }}
         </span>
       </button>
-      <span class="text-caption grey--text ml-4 hidden-sm-and-down">{{ $t("settings.save_hints") }}</span>
+      <span class="text-caption text-medium-emphasis ml-4 hidden-sm-and-down">{{
+        $t("settings.save_hints")
+      }}</span>
       <div class="settings-savebar-actions">
         <v-btn
           color="primary"
           :disabled="dirtyCount === 0 || saving"
           @click="saveSettings"
         >
-          <v-icon left>mdi-content-save</v-icon>{{ $t("settings.save") }}
+          <v-icon start>mdi-content-save</v-icon>{{ $t("settings.save") }}
         </v-btn>
-        <v-btn color="orange darken-4" dark @click="restartConfirmDialog = true" class="ml-8">
-          <v-icon left>mdi-restart</v-icon>{{ $t("settings.restart_server") }}
+        <v-btn
+          color="warning"
+          @click="restartConfirmDialog = true"
+          class="ml-8 text-white"
+        >
+          <v-icon start>mdi-restart</v-icon>{{ $t("settings.restart_server") }}
         </v-btn>
       </div>
     </div>
@@ -1321,6 +1375,7 @@
 <script>
 import SSLManager from "~/components/SSLManager.vue";
 import CoverBackgroundManager from "~/components/CoverBackgroundManager.vue";
+import BookExploreIndexStatus from "~/components/BookExploreIndexStatus.vue";
 import ReadingRangeDialog from "~/components/ReadingRangeDialog.vue";
 import BookNavEditor, { createCategory } from "~/components/BookNavEditor.vue";
 import ScanIgnoreDirsEditor, {
@@ -1357,36 +1412,268 @@ const LITE_GROUPS = [
 
 // 特殊块（动态列表/子组件）不在 groups.fields 里，搜索索引需在此手动注册
 const SPECIAL_BLOCKS = [
-  { key: "HOMEPAGE_CONFIG", label: "settings.sec_site_home_cards", icon: "mdi-view-grid-plus-outline", gid: "site", sid: "site-home-cards", al: ["首页卡片", "自定义卡片", "homepage cards", "首頁卡片"] },
-  { key: "FRIENDS", label: "settings.friend_links", icon: "mdi-link-variant", gid: "site", sid: "site-friends", module: "shared_reading" },
-  { key: "READER_DICT_MYBOOKS_ENABLED", label: "settings.reader_dict_mybooks", icon: "mdi-book-alphabet", gid: "reading", sid: "reader-dict" },
-  { key: "READER_DICT_BAIKE_ENABLED", label: "settings.reader_dict_baike", icon: "mdi-book-alphabet", gid: "reading", sid: "reader-dict" },
-  { key: "READER_MYDICTS", label: "settings.sec_reader_dict", icon: "mdi-book-alphabet", gid: "reading", sid: "reader-dict", al: ["翻译"] },
-  { key: "ENABLE_STAMP_FEATURE", label: "settings.enable_stamp_feature", icon: "mdi-picture-in-picture-bottom-right-outline", gid: "reading", sid: "reader-extended" },
-  { key: "SOCIALS", label: "settings.select_socials", icon: "mdi-at", gid: "users", sid: "users-social", al: ["qq", "微信", "微博", "github", "oauth"], module: "multiuser" },
-  { key: "DEVICES", label: "settings.device_mgt", icon: "mdi-tablet-cellphone", gid: "push", sid: "push-devices", al: ["kindle", "文石", "掌阅", "汉王", "当当", "koreader", "duokan", "ireader", "boox", "ftp"] },
-  { key: "ENABLE_BOOKBARN", label: "settings.bookbarn_enable", icon: "mdi-key", gid: "services", sid: "svc-bookbarn" },
-  { key: "BOOKBARN_TOKEN", label: "settings.bookbarn_token", icon: "mdi-key", gid: "services", sid: "svc-bookbarn" },
-  { key: "AI_ENABLED", label: "settings.ai_enabled", icon: "mdi-scatter-plot-outline", gid: "services", sid: "svc-ai" },
-  { key: "AI_DEEPSEEK_API_KEY", label: "settings.ai_api_key", icon: "mdi-key", gid: "services", sid: "svc-ai" },
-  { key: "AI_API_URL", label: "settings.ai_api_url", icon: "mdi-link", gid: "services", sid: "svc-ai" },
-  { key: "AI_MODEL", label: "settings.ai_model", icon: "mdi-function", gid: "services", sid: "svc-ai" },
-  { key: "AI_MCP_TOKEN", label: "settings.ai_mcp_token", icon: "mdi-key", gid: "services", sid: "svc-ai" },
-  { key: "ENABLE_MYNEXUS", label: "settings.mynexus_enabled", icon: "mdi-book-search", gid: "services", sid: "svc-ai", al: ["mynexus", "nexus"] },
-  { key: "MYNEXUS_URL", label: "settings.mynexus_url", icon: "mdi-link", gid: "services", sid: "svc-ai", al: ["mynexus", "nexus"] },
-  { key: "MYNEXUS_TOKEN", label: "settings.mynexus_token", icon: "mdi-key", gid: "services", sid: "svc-ai", al: ["mynexus", "nexus"] },
-  { key: "AI_ALLOW_SET_CATEGORY", label: "settings.ai_allow_set_category", icon: "mdi-scatter-plot-outline", gid: "services", sid: "svc-ai" },
-  { key: "AI_FILL_PROMPT", label: "settings.ai_fill_prompt", icon: "mdi-function", gid: "services", sid: "svc-ai", al: ["提示词", "prompt", "简介", "元信息"] },
-  { key: "SSL", label: "settings.ssl_certificate_management", icon: "mdi-lock", gid: "protocols", sid: "proto-net", al: ["证书", "https"] },
-  { key: "PERFORMANCE_MODE", label: "settings.perf_mode_lite", icon: "mdi-speedometer", gid: "ops", sid: "ops-perf", al: ["性能", "速度"] },
-  { key: "LITE_GROUP_LISTING", label: "settings.lite_group_listing", icon: "mdi-speedometer", gid: "ops", sid: "ops-perf" },
-  { key: "LITE_GROUP_RECOMMEND", label: "settings.lite_group_recommend", icon: "mdi-speedometer", gid: "ops", sid: "ops-perf" },
-  { key: "LITE_GROUP_FILES", label: "settings.lite_group_files", icon: "mdi-speedometer", gid: "ops", sid: "ops-perf" },
-  { key: "LITE_GROUP_BACKGROUND", label: "settings.lite_group_background", icon: "mdi-speedometer", gid: "ops", sid: "ops-perf" },
-  { key: "LITE_GROUP_RESOURCES", label: "settings.lite_group_resources", icon: "mdi-speedometer", gid: "ops", sid: "ops-perf" },
-  { key: "THUMB_CACHE", label: "settings.thumb_cache", icon: "mdi-image-multiple-outline", gid: "ops", sid: "ops-perf" },
-  { key: "CACHE_MAX_MB", label: "settings.thumb_cache_size", icon: "mdi-image-multiple-outline", gid: "ops", sid: "ops-perf" },
-  { key: "TRASH", label: "settings.trash_clear_button", icon: "mdi-delete", gid: "ops", sid: "ops-trash", al: ["回收站", "磁盘", "清理"] },
+  {
+    key: "HOMEPAGE_CONFIG",
+    label: "settings.sec_site_home_cards",
+    icon: "mdi-view-grid-plus-outline",
+    gid: "site",
+    sid: "site-home-cards",
+    al: ["首页卡片", "自定义卡片", "homepage cards", "首頁卡片"],
+  },
+  {
+    key: "FRIENDS",
+    label: "settings.friend_links",
+    icon: "mdi-link-variant",
+    gid: "site",
+    sid: "site-friends",
+    module: "shared_reading",
+  },
+  {
+    key: "READER_DICT_MYBOOKS_ENABLED",
+    label: "settings.reader_dict_mybooks",
+    icon: "mdi-book-alphabet",
+    gid: "reading",
+    sid: "reader-dict",
+  },
+  {
+    key: "READER_DICT_BAIKE_ENABLED",
+    label: "settings.reader_dict_baike",
+    icon: "mdi-book-alphabet",
+    gid: "reading",
+    sid: "reader-dict",
+  },
+  {
+    key: "READER_MYDICTS",
+    label: "settings.sec_reader_dict",
+    icon: "mdi-book-alphabet",
+    gid: "reading",
+    sid: "reader-dict",
+    al: ["翻译"],
+  },
+  {
+    key: "ENABLE_STAMP_FEATURE",
+    label: "settings.enable_stamp_feature",
+    icon: "mdi-picture-in-picture-bottom-right-outline",
+    gid: "reading",
+    sid: "reader-extended",
+  },
+  {
+    key: "SOCIALS",
+    label: "settings.select_socials",
+    icon: "mdi-at",
+    gid: "users",
+    sid: "users-social",
+    al: ["qq", "微信", "微博", "github", "oauth"],
+    module: "multiuser",
+  },
+  {
+    key: "DEVICES",
+    label: "settings.device_mgt",
+    icon: "mdi-tablet-cellphone",
+    gid: "push",
+    sid: "push-devices",
+    al: [
+      "kindle",
+      "文石",
+      "掌阅",
+      "汉王",
+      "当当",
+      "koreader",
+      "duokan",
+      "ireader",
+      "boox",
+      "ftp",
+    ],
+  },
+  {
+    key: "ENABLE_BOOKBARN",
+    label: "settings.bookbarn_enable",
+    icon: "mdi-key",
+    gid: "services",
+    sid: "svc-bookbarn",
+  },
+  {
+    key: "BOOKBARN_TOKEN",
+    label: "settings.bookbarn_token",
+    icon: "mdi-key",
+    gid: "services",
+    sid: "svc-bookbarn",
+  },
+  {
+    key: "ENABLE_BOOK_EXPLORE_INDEX",
+    label: "settings.enable_book_explore_index",
+    icon: "mdi-book-search-outline",
+    gid: "services",
+    sid: "svc-explore-index",
+    al: ["索引", "分词", "探索", "关键词", "目录", "简介"],
+  },
+  {
+    key: "AI_ENABLED",
+    label: "settings.ai_enabled",
+    icon: "mdi-scatter-plot-outline",
+    gid: "services",
+    sid: "svc-ai",
+  },
+  {
+    key: "AI_DEEPSEEK_API_KEY",
+    label: "settings.ai_api_key",
+    icon: "mdi-key",
+    gid: "services",
+    sid: "svc-ai",
+  },
+  {
+    key: "AI_API_URL",
+    label: "settings.ai_api_url",
+    icon: "mdi-link",
+    gid: "services",
+    sid: "svc-ai",
+  },
+  {
+    key: "AI_MODEL",
+    label: "settings.ai_model",
+    icon: "mdi-function",
+    gid: "services",
+    sid: "svc-ai",
+  },
+  {
+    key: "AI_MCP_TOKEN",
+    label: "settings.ai_mcp_token",
+    icon: "mdi-key",
+    gid: "services",
+    sid: "svc-ai",
+  },
+  {
+    key: "ENABLE_MYNEXUS",
+    label: "settings.mynexus_enabled",
+    icon: "mdi-book-search",
+    gid: "services",
+    sid: "svc-ai",
+    al: ["mynexus", "nexus"],
+  },
+  {
+    key: "MYNEXUS_URL",
+    label: "settings.mynexus_url",
+    icon: "mdi-link",
+    gid: "services",
+    sid: "svc-ai",
+    al: ["mynexus", "nexus"],
+  },
+  {
+    key: "MYNEXUS_TOKEN",
+    label: "settings.mynexus_token",
+    icon: "mdi-key",
+    gid: "services",
+    sid: "svc-ai",
+    al: ["mynexus", "nexus"],
+  },
+  {
+    key: "AI_ALLOW_SET_CATEGORY",
+    label: "settings.ai_allow_set_category",
+    icon: "mdi-scatter-plot-outline",
+    gid: "services",
+    sid: "svc-ai",
+  },
+  {
+    key: "AI_FILL_PROMPT",
+    label: "settings.ai_fill_prompt",
+    icon: "mdi-function",
+    gid: "services",
+    sid: "svc-ai",
+    al: ["提示词", "prompt", "简介", "元信息"],
+  },
+  {
+    key: "SSL",
+    label: "settings.ssl_certificate_management",
+    icon: "mdi-lock",
+    gid: "protocols",
+    sid: "proto-net",
+    al: ["证书", "https"],
+  },
+  {
+    key: "PERFORMANCE_MODE",
+    label: "settings.perf_mode_lite",
+    icon: "mdi-speedometer",
+    gid: "ops",
+    sid: "ops-perf",
+    al: ["性能", "速度"],
+  },
+  {
+    key: "LITE_GROUP_LISTING",
+    label: "settings.lite_group_listing",
+    icon: "mdi-speedometer",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "LITE_GROUP_RECOMMEND",
+    label: "settings.lite_group_recommend",
+    icon: "mdi-speedometer",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "LITE_GROUP_FILES",
+    label: "settings.lite_group_files",
+    icon: "mdi-speedometer",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "LITE_GROUP_BACKGROUND",
+    label: "settings.lite_group_background",
+    icon: "mdi-speedometer",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "LITE_GROUP_RESOURCES",
+    label: "settings.lite_group_resources",
+    icon: "mdi-speedometer",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "THUMB_CACHE",
+    label: "settings.thumb_cache",
+    icon: "mdi-image-multiple-outline",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "CACHE_MAX_MB",
+    label: "settings.thumb_cache_size",
+    icon: "mdi-image-multiple-outline",
+    gid: "ops",
+    sid: "ops-perf",
+  },
+  {
+    key: "TRASH",
+    label: "settings.trash_clear_button",
+    icon: "mdi-delete",
+    gid: "ops",
+    sid: "ops-trash",
+    al: ["回收站", "磁盘", "清理"],
+  },
+  {
+    key: "DATA_EXPORT",
+    label: "settings.export_button",
+    icon: "mdi-database-export-outline",
+    gid: "ops",
+    sid: "ops-export",
+    al: [
+      "导出",
+      "匯出",
+      "数据导出",
+      "資料匯出",
+      "excel",
+      "csv",
+      "xlsx",
+      "备份",
+      "備份",
+      "export",
+      "backup",
+    ],
+  },
 ];
 
 // 值型字段（可安全用空串补默认值的那些；数组/特殊块类型不在此列，缺 key 时保持原样）
@@ -1448,437 +1735,2118 @@ const ANCHOR_ALIASES = {
 const SEARCH_ALIASES = {
   zh: {
     // 站点与外观 · 站点标识
-    站名: ["site_title"], 站点名称: ["site_title"], 网站标题: ["site_title"], 名称: ["site_title", "DEVICES"], 标题: ["site_title", "push_title"],
-    图标: ["site_icon"], 网站图标: ["site_icon"], favicon: ["site_icon"], logo: ["site_icon"], 徽标: ["site_icon"],
-    默认链接: ["SITE_URL"], 访问链接: ["SITE_URL"], 分享链接: ["SITE_URL", "ENABLE_SHARE_LINK"], 分享地址: ["SITE_URL"], 对外地址: ["SITE_URL"], 外网: ["SITE_URL"], 内网: ["SITE_URL"], 二维码: ["SITE_URL"],
-    公告: ["HEADER"], 告示: ["HEADER"], 通知: ["HEADER", "SEND_MAIL_FOR_NEW_BOOKS"],
-    脚注: ["FOOTER"], 页脚: ["FOOTER"], 页尾: ["FOOTER"], 底部: ["FOOTER"], 版权: ["FOOTER"],
+    站名: ["site_title"],
+    站点名称: ["site_title"],
+    网站标题: ["site_title"],
+    名称: ["site_title", "DEVICES"],
+    标题: ["site_title", "push_title"],
+    图标: ["site_icon"],
+    网站图标: ["site_icon"],
+    favicon: ["site_icon"],
+    logo: ["site_icon"],
+    徽标: ["site_icon"],
+    页面样式: ["site_theme"],
+    默认样式: ["site_theme"],
+    深浅色: ["site_theme"],
+    深色: ["site_theme"],
+    浅色: ["site_theme"],
+    暗黑: ["site_theme"],
+    明亮: ["site_theme"],
+    配色: ["site_theme"],
+    配色方案: ["site_theme"],
+    默认链接: ["SITE_URL"],
+    访问链接: ["SITE_URL"],
+    分享链接: ["SITE_URL", "ENABLE_SHARE_LINK"],
+    分享地址: ["SITE_URL"],
+    对外地址: ["SITE_URL"],
+    外网: ["SITE_URL"],
+    内网: ["SITE_URL"],
+    二维码: ["SITE_URL"],
+    公告: ["HEADER"],
+    告示: ["HEADER"],
+    通知: ["HEADER", "SEND_MAIL_FOR_NEW_BOOKS"],
+    脚注: ["FOOTER"],
+    页脚: ["FOOTER"],
+    页尾: ["FOOTER"],
+    底部: ["FOOTER"],
+    版权: ["FOOTER"],
     水印: ["FOOTER_WATERMARK"],
-    语言: ["site_language", "DEFAULT_LANGUAGE"], 中文: ["site_language"], english: ["site_language"], 繁体: ["site_language"], 简体: ["site_language"], 简繁: ["site_language"], 多语言: ["site_language", "DEFAULT_LANGUAGE"], 切换: ["site_language"], 默认语言: ["DEFAULT_LANGUAGE"],
-    时区: ["site_timezone"], 系统时区: ["site_timezone"], 时区设置: ["site_timezone"], 东八区: ["site_timezone"], 格林威治: ["site_timezone"], 跨天: ["site_timezone"], 统计口径: ["site_timezone"], utc: ["site_timezone"], timezone: ["site_timezone"],
-    主页: ["INDEX_PAGE_TYPE", "MAIN_PAGE_RANDOM_COUNT", "MAIN_PAGE_RECENT_COUNT"], 默认页: ["INDEX_PAGE_TYPE"], 首页类型: ["INDEX_PAGE_TYPE"],
-    首页卡片: ["HOMEPAGE_CONFIG"], 自定义卡片: ["HOMEPAGE_CONFIG"], 卡片: ["HOMEPAGE_CONFIG"], 作者卡片: ["HOMEPAGE_CONFIG"], 标签卡片: ["HOMEPAGE_CONFIG"], 丛书卡片: ["HOMEPAGE_CONFIG"], 语言卡片: ["HOMEPAGE_CONFIG"], 评分卡片: ["HOMEPAGE_CONFIG"],
-    项目链接: ["HIDE_PROJECT_LINKS"], 隐藏链接: ["HIDE_PROJECT_LINKS"], 开源链接: ["HIDE_PROJECT_LINKS"],
-    友情链接: ["FRIENDS"], 友链: ["FRIENDS"], 链接: ["FRIENDS", "HIDE_PROJECT_LINKS", "douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"],
-    网址: ["douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"], 地址: ["douban_baseurl", "AI_API_URL", "static_host", "smtp_server", "SITE_URL"],
+    语言: ["site_language", "DEFAULT_LANGUAGE"],
+    中文: ["site_language"],
+    english: ["site_language"],
+    繁体: ["site_language"],
+    简体: ["site_language"],
+    简繁: ["site_language"],
+    多语言: ["site_language", "DEFAULT_LANGUAGE"],
+    切换: ["site_language"],
+    默认语言: ["DEFAULT_LANGUAGE"],
+    时区: ["site_timezone"],
+    系统时区: ["site_timezone"],
+    时区设置: ["site_timezone"],
+    东八区: ["site_timezone"],
+    格林威治: ["site_timezone"],
+    跨天: ["site_timezone"],
+    统计口径: ["site_timezone"],
+    utc: ["site_timezone"],
+    timezone: ["site_timezone"],
+    主页: [
+      "INDEX_PAGE_TYPE",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "MAIN_PAGE_RECENT_COUNT",
+    ],
+    默认页: ["INDEX_PAGE_TYPE"],
+    首页类型: ["INDEX_PAGE_TYPE"],
+    首页卡片: ["HOMEPAGE_CONFIG"],
+    自定义卡片: ["HOMEPAGE_CONFIG"],
+    卡片: ["HOMEPAGE_CONFIG"],
+    作者卡片: ["HOMEPAGE_CONFIG"],
+    标签卡片: ["HOMEPAGE_CONFIG"],
+    丛书卡片: ["HOMEPAGE_CONFIG"],
+    语言卡片: ["HOMEPAGE_CONFIG"],
+    评分卡片: ["HOMEPAGE_CONFIG"],
+    项目链接: ["HIDE_PROJECT_LINKS"],
+    隐藏链接: ["HIDE_PROJECT_LINKS"],
+    开源链接: ["HIDE_PROJECT_LINKS"],
+    友情链接: ["FRIENDS"],
+    友链: ["FRIENDS"],
+    链接: [
+      "FRIENDS",
+      "HIDE_PROJECT_LINKS",
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+      "SITE_URL",
+    ],
+    网址: ["douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"],
+    地址: [
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+      "smtp_server",
+      "SITE_URL",
+    ],
     // 站点与外观 · 首页与列表
-    随机: ["MAIN_PAGE_RANDOM_COUNT"], 推荐: ["RECOMMEND_ENABLE", "RECOMMEND_USE_CROWD", "ENABLE_BOOK_RECOMMEND_TO_OTHERS", "MAIN_PAGE_RANDOM_COUNT"], 智能: ["RECOMMEND_ENABLE"],
-    协同: ["RECOMMEND_USE_CROWD"], 协同过滤: ["RECOMMEND_USE_CROWD"], 参考他人: ["RECOMMEND_USE_CROWD"],
-    新书: ["MAIN_PAGE_RECENT_COUNT", "SEND_MAIL_FOR_NEW_BOOKS"], 最新: ["MAIN_PAGE_RECENT_COUNT"], 最近更新: ["MAIN_PAGE_RECENT_COUNT"],
-    分页: ["DEFAULT_PAGE_SIZE"], 每页: ["DEFAULT_PAGE_SIZE"], 每页数量: ["DEFAULT_PAGE_SIZE"],
-    侧边栏: ["SIDEBAR_ITEMS"], 侧栏: ["SIDEBAR_ITEMS"], 菜单: ["SIDEBAR_ITEMS"], 导航栏: ["SIDEBAR_ITEMS"], 侧边导航: ["SIDEBAR_ITEMS"],
+    随机: ["MAIN_PAGE_RANDOM_COUNT"],
+    推荐: [
+      "RECOMMEND_ENABLE",
+      "RECOMMEND_USE_CROWD",
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+      "MAIN_PAGE_RANDOM_COUNT",
+    ],
+    智能: ["RECOMMEND_ENABLE"],
+    协同: ["RECOMMEND_USE_CROWD"],
+    协同过滤: ["RECOMMEND_USE_CROWD"],
+    参考他人: ["RECOMMEND_USE_CROWD"],
+    新书: ["MAIN_PAGE_RECENT_COUNT", "SEND_MAIL_FOR_NEW_BOOKS"],
+    最新: ["MAIN_PAGE_RECENT_COUNT"],
+    最近更新: ["MAIN_PAGE_RECENT_COUNT"],
+    分页: ["DEFAULT_PAGE_SIZE"],
+    每页: ["DEFAULT_PAGE_SIZE"],
+    每页数量: ["DEFAULT_PAGE_SIZE"],
+    侧边栏: ["SIDEBAR_ITEMS"],
+    侧栏: ["SIDEBAR_ITEMS"],
+    菜单: ["SIDEBAR_ITEMS"],
+    导航栏: ["SIDEBAR_ITEMS"],
+    侧边导航: ["SIDEBAR_ITEMS"],
     首页显示: ["HOMEPAGE_CONFIG"],
-    统计: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"], banner: ["HOMEPAGE_CONFIG"], 阅读统计: ["HOMEPAGE_CONFIG"],
-    在读: ["HOMEPAGE_CONFIG"], 正在阅读: ["HOMEPAGE_CONFIG"],
-    书单: ["HOMEPAGE_CONFIG", "BOOK_NAV"], 书单推荐: ["HOMEPAGE_CONFIG"],
+    统计: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    banner: ["HOMEPAGE_CONFIG"],
+    阅读统计: ["HOMEPAGE_CONFIG"],
+    在读: ["HOMEPAGE_CONFIG"],
+    正在阅读: ["HOMEPAGE_CONFIG"],
+    书单: ["HOMEPAGE_CONFIG", "BOOK_NAV"],
+    书单推荐: ["HOMEPAGE_CONFIG"],
     // 首页动效：用户通常按「动效/动画/减少动效」这类词找它（关闭后进场动画、
     // 封面淡入、书单封面自动滚动一并停用），而标签只有「首页动效」，
     // 不含这几个词，故显式登记
-    动效: ["ENABLE_HOME_MOTION"], 减少动效: ["ENABLE_HOME_MOTION"], 减弱动态效果: ["ENABLE_HOME_MOTION"],
-    动画: ["ENABLE_HOME_MOTION"], 轮播: ["ENABLE_HOME_MOTION"], 自动滚动: ["ENABLE_HOME_MOTION"],
-    进场动画: ["ENABLE_HOME_MOTION"], 淡入: ["ENABLE_HOME_MOTION"], 书单滚动: ["ENABLE_HOME_MOTION"], 封面滚动: ["ENABLE_HOME_MOTION"],
-    推荐给他人: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"], 他人推荐: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"], "留言": ["ENABLE_USER_MEMOS"],
-    实体书: ["ENABLE_PHYSICAL_BOOKS", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"], 纸书: ["ENABLE_PHYSICAL_BOOKS"], 纸质书: ["ENABLE_PHYSICAL_BOOKS"], 书架: ["ENABLE_PHYSICAL_BOOKS"], 印刷: ["ENABLE_PHYSICAL_BOOKS"],
-    类型转换: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"], 直接转换: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    动效: ["ENABLE_HOME_MOTION"],
+    减少动效: ["ENABLE_HOME_MOTION"],
+    减弱动态效果: ["ENABLE_HOME_MOTION"],
+    动画: ["ENABLE_HOME_MOTION"],
+    轮播: ["ENABLE_HOME_MOTION"],
+    自动滚动: ["ENABLE_HOME_MOTION"],
+    进场动画: ["ENABLE_HOME_MOTION"],
+    淡入: ["ENABLE_HOME_MOTION"],
+    书单滚动: ["ENABLE_HOME_MOTION"],
+    封面滚动: ["ENABLE_HOME_MOTION"],
+    推荐给他人: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"],
+    他人推荐: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"],
+    留言: ["ENABLE_USER_MEMOS"],
+    实体书: ["ENABLE_PHYSICAL_BOOKS", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    纸书: ["ENABLE_PHYSICAL_BOOKS"],
+    纸质书: ["ENABLE_PHYSICAL_BOOKS"],
+    书架: ["ENABLE_PHYSICAL_BOOKS"],
+    印刷: ["ENABLE_PHYSICAL_BOOKS"],
+    类型转换: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    直接转换: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
     // 站点与外观 · 书籍分类
-    分类: ["BOOK_NAV", "IMPORT_CATEGORY_WITH_FOLDER", "ENABLE_FOLDER_BROWSE", "AI_ALLOW_SET_CATEGORY"], 导航: ["BOOK_NAV"], 标签: ["BOOK_NAV"],
-    分类导航: ["BOOK_NAV"], 分类管理: ["BOOK_NAV"], 分类树: ["BOOK_NAV"],
+    分类: [
+      "BOOK_NAV",
+      "IMPORT_CATEGORY_WITH_FOLDER",
+      "ENABLE_FOLDER_BROWSE",
+      "AI_ALLOW_SET_CATEGORY",
+    ],
+    导航: ["BOOK_NAV"],
+    标签: ["BOOK_NAV"],
+    分类导航: ["BOOK_NAV"],
+    分类管理: ["BOOK_NAV"],
+    分类树: ["BOOK_NAV"],
     // 阅读与内容 · 阅读器与同步
-    阅读器: ["EPUB_VIEWER", "PDF_READER", "DEVICES"], epub: ["EPUB_VIEWER"], epubjs: ["EPUB_VIEWER"], myreader: ["EPUB_VIEWER", "PDF_READER", "ENABLE_DATA_SYNC"],
+    阅读器: ["EPUB_VIEWER", "PDF_READER", "DEVICES"],
+    epub: ["EPUB_VIEWER"],
+    epubjs: ["EPUB_VIEWER"],
+    myreader: ["EPUB_VIEWER", "PDF_READER", "ENABLE_DATA_SYNC"],
     阅读引擎: ["EPUB_VIEWER"],
-    同步: ["ENABLE_DATA_SYNC", "ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"], 进度: ["ENABLE_DATA_SYNC"], 阅读数据: ["ENABLE_DATA_SYNC"], 跨设备: ["ENABLE_DATA_SYNC", "DEVICES"],
-    封面: ["USE_DYNAMIC_COVER", "ENABLE_STAMP_FEATURE", "THUMB_CACHE"], 动态封面: ["USE_DYNAMIC_COVER"], 书封: ["USE_DYNAMIC_COVER"],
-    作者: ["ENABLE_AUTHOR_INFO"], 简介: ["ENABLE_AUTHOR_INFO"], 头像: ["ENABLE_AUTHOR_INFO"], 作者信息: ["ENABLE_AUTHOR_INFO"],
-    隐私: ["ALLOW_USER_DISABLE_STATISTIC"], 采集: ["ALLOW_USER_DISABLE_STATISTIC"],
-    笔记: ["ENABLE_SHARED_NOTES"], 划线: ["ENABLE_SHARED_NOTES"], 标注: ["ENABLE_SHARED_NOTES"], 分享笔记: ["ENABLE_SHARED_NOTES"],
+    同步: ["ENABLE_DATA_SYNC", "ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    进度: ["ENABLE_DATA_SYNC"],
+    阅读数据: ["ENABLE_DATA_SYNC"],
+    跨设备: ["ENABLE_DATA_SYNC", "DEVICES"],
+    封面: ["USE_DYNAMIC_COVER", "ENABLE_STAMP_FEATURE", "THUMB_CACHE"],
+    动态封面: ["USE_DYNAMIC_COVER"],
+    书封: ["USE_DYNAMIC_COVER"],
+    作者: ["ENABLE_AUTHOR_INFO"],
+    简介: ["ENABLE_AUTHOR_INFO"],
+    头像: ["ENABLE_AUTHOR_INFO"],
+    作者信息: ["ENABLE_AUTHOR_INFO"],
+    隐私: ["ALLOW_USER_DISABLE_STATISTIC"],
+    采集: ["ALLOW_USER_DISABLE_STATISTIC"],
+    笔记: ["ENABLE_SHARED_NOTES"],
+    划线: ["ENABLE_SHARED_NOTES"],
+    标注: ["ENABLE_SHARED_NOTES"],
+    分享笔记: ["ENABLE_SHARED_NOTES"],
     // 阅读与内容 · 词典
-    词典: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    字典: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    翻译: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    生词: ["READER_MYDICTS"], 划词: ["READER_MYDICTS"], 查词: ["READER_MYDICTS"], 取词: ["READER_MYDICTS"],
-    百科: ["READER_DICT_BAIKE_ENABLED"], 百度百科: ["READER_DICT_BAIKE_ENABLED"],
+    词典: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    字典: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    翻译: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    生词: ["READER_MYDICTS"],
+    划词: ["READER_MYDICTS"],
+    查词: ["READER_MYDICTS"],
+    取词: ["READER_MYDICTS"],
+    百科: ["READER_DICT_BAIKE_ENABLED"],
+    百度百科: ["READER_DICT_BAIKE_ENABLED"],
     // 阅读与内容 · 书评与互动
-    评论: ["ENABLE_BOOK_REVIEW", "REVIEW_REQUIRES_APPROVAL", "ENABLE_BOOK_RECOMMEND_TO_OTHERS"], 评分: ["ENABLE_BOOK_REVIEW"], 书评: ["ENABLE_BOOK_REVIEW"], 打分: ["ENABLE_BOOK_REVIEW"], 星级: ["ENABLE_BOOK_REVIEW"],
-    审核: ["REVIEW_REQUIRES_APPROVAL", "ENABLE_AUTO_NEW_USER_APPROVAL"], 先审后发: ["REVIEW_REQUIRES_APPROVAL"],
+    评论: [
+      "ENABLE_BOOK_REVIEW",
+      "REVIEW_REQUIRES_APPROVAL",
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+    ],
+    评分: ["ENABLE_BOOK_REVIEW"],
+    书评: ["ENABLE_BOOK_REVIEW"],
+    打分: ["ENABLE_BOOK_REVIEW"],
+    星级: ["ENABLE_BOOK_REVIEW"],
+    审核: ["REVIEW_REQUIRES_APPROVAL", "ENABLE_AUTO_NEW_USER_APPROVAL"],
+    先审后发: ["REVIEW_REQUIRES_APPROVAL"],
     // 阅读与内容 · 扩展功能
-    文件夹: ["ENABLE_FOLDER_BROWSE"], 层级: ["ENABLE_FOLDER_BROWSE"], 多级目录: ["ENABLE_FOLDER_BROWSE"], 多级分类: ["ENABLE_FOLDER_BROWSE"],
-    图章: ["ENABLE_STAMP_FEATURE"], 盖章: ["ENABLE_STAMP_FEATURE"], 印章: ["ENABLE_STAMP_FEATURE"],
+    文件夹: ["ENABLE_FOLDER_BROWSE"],
+    层级: ["ENABLE_FOLDER_BROWSE"],
+    多级目录: ["ENABLE_FOLDER_BROWSE"],
+    多级分类: ["ENABLE_FOLDER_BROWSE"],
+    图章: ["ENABLE_STAMP_FEATURE"],
+    盖章: ["ENABLE_STAMP_FEATURE"],
+    印章: ["ENABLE_STAMP_FEATURE"],
     // 用户与访问 · 访问权限
-    访客: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    游客: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    匿名: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"], 免登录: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"], 未登录: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
-    在线阅读: ["ALLOW_GUEST_READ"], 试读: ["ALLOW_GUEST_READ"],
-    分享: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"], 直链: ["ENABLE_SHARE_LINK"], 链接阅读: ["ENABLE_SHARE_LINK"], 分享阅读: ["ENABLE_SHARE_LINK"],
+    访客: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    游客: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    匿名: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
+    免登录: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    未登录: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
+    在线阅读: ["ALLOW_GUEST_READ"],
+    试读: ["ALLOW_GUEST_READ"],
+    分享: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"],
+    直链: ["ENABLE_SHARE_LINK"],
+    链接阅读: ["ENABLE_SHARE_LINK"],
+    分享阅读: ["ENABLE_SHARE_LINK"],
     // 用户与访问 · 注册与邀请
-    邀请: ["INVITE_MODE", "INVITE_CODE"], 私人: ["INVITE_MODE"], 访问码: ["INVITE_MODE", "INVITE_CODE"], 注册码: ["INVITE_CODE", "INVITE_MODE"], 邀请码: ["INVITE_CODE", "INVITE_MODE"], 封闭: ["INVITE_MODE"],
-    密码锁: ["INVITE_MODE", "INVITE_CODE"], 口令: ["INVITE_CODE"],
-    提示语: ["INVITE_MESSAGE"], 欢迎语: ["INVITE_MESSAGE"], 邀请文案: ["INVITE_MESSAGE"],
-    注册: ["ALLOW_REGISTER", "SIGNUP_MAIL_TITLE", "ENABLE_AUTO_NEW_USER_APPROVAL"], 开放注册: ["ALLOW_REGISTER"], 邮箱注册: ["ALLOW_REGISTER"], 自助注册: ["ALLOW_REGISTER"],
-    激活: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"], 激活邮件: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
-    重置: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], 找回: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], 重置密码: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], 忘记密码: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
-    主题: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"], 正文: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"], 内容: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT", "INVITE_MESSAGE"],
+    邀请: ["INVITE_MODE", "INVITE_CODE"],
+    私人: ["INVITE_MODE"],
+    访问码: ["INVITE_MODE", "INVITE_CODE"],
+    注册码: ["INVITE_CODE", "INVITE_MODE"],
+    邀请码: ["INVITE_CODE", "INVITE_MODE"],
+    封闭: ["INVITE_MODE"],
+    密码锁: ["INVITE_MODE", "INVITE_CODE"],
+    口令: ["INVITE_CODE"],
+    提示语: ["INVITE_MESSAGE"],
+    欢迎语: ["INVITE_MESSAGE"],
+    邀请文案: ["INVITE_MESSAGE"],
+    注册: [
+      "ALLOW_REGISTER",
+      "SIGNUP_MAIL_TITLE",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+    ],
+    开放注册: ["ALLOW_REGISTER"],
+    邮箱注册: ["ALLOW_REGISTER"],
+    自助注册: ["ALLOW_REGISTER"],
+    激活: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    激活邮件: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    重置: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    找回: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    重置密码: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    忘记密码: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    主题: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"],
+    正文: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"],
+    内容: [
+      "push_content",
+      "RESET_MAIL_CONTENT",
+      "SIGNUP_MAIL_CONTENT",
+      "INVITE_MESSAGE",
+    ],
     // 用户与访问 · 默认权限与配额
-    审批: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"], 自动审批: ["ENABLE_AUTO_NEW_USER_APPROVAL"],
-    新用户: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"],
-    权限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], 默认权限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH"], 管理权限: ["NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE"], 编辑: ["NEW_USER_PERMISSION_EDIT"],
-    白名单: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 黑名单: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    可见: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 屏蔽: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 不可见: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    范围: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 阅读范围: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    配额: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 下载: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "ALLOW_GUEST_DOWNLOAD", "NEW_USER_PERMISSION_DOWNLOAD"], 每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
-    访客下载: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], 下载本数: ["GUEST_DOWNLOAD_QUOTA"], 每ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
-    下载限制: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 每日下载: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    审批: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"],
+    自动审批: ["ENABLE_AUTO_NEW_USER_APPROVAL"],
+    新用户: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+      "DEFAULT_READ_RANGE",
+    ],
+    权限: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ALLOW_READ_RANGE_SETTING",
+    ],
+    默认权限: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+    ],
+    管理权限: [
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+    ],
+    编辑: ["NEW_USER_PERMISSION_EDIT"],
+    白名单: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    黑名单: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    可见: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    屏蔽: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    不可见: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    范围: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    阅读范围: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    配额: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    下载: [
+      "ENABLE_DOWNLOAD_QUOTA",
+      "GLOBAL_DOWNLOAD_QUOTA",
+      "ALLOW_GUEST_DOWNLOAD",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+    ],
+    每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    访客下载: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    下载本数: ["GUEST_DOWNLOAD_QUOTA"],
+    每ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    下载限制: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    每日下载: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     // 用户与访问 · 社交登录
-    登录: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "NEW_USER_PERMISSION_LOGIN"], 第三方: ["SOCIALS"], 社交: ["SOCIALS"], oauth: ["SOCIALS"], qq: ["SOCIALS"], 微信: ["SOCIALS"], 微博: ["SOCIALS"], github: ["SOCIALS"],
-    单点登录: ["SOCIALS"], 第三方登录: ["SOCIALS"],
+    登录: [
+      "SOCIALS",
+      "ALLOW_REGISTER",
+      "INVITE_MODE",
+      "NEW_USER_PERMISSION_LOGIN",
+    ],
+    第三方: ["SOCIALS"],
+    社交: ["SOCIALS"],
+    oauth: ["SOCIALS"],
+    qq: ["SOCIALS"],
+    微信: ["SOCIALS"],
+    微博: ["SOCIALS"],
+    github: ["SOCIALS"],
+    单点登录: ["SOCIALS"],
+    第三方登录: ["SOCIALS"],
     // 导入与存储 · 上传
-    扫描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"], 批量: ["scan_upload_path", "BATCH_ADD_IN_FORCE"], 扫描目录: ["scan_upload_path"], 导入目录: ["scan_upload_path"],
-    上传: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "scan_upload_path", "ALLOW_GUEST_UPLOAD", "KEEP_UPLOAD_SOURCE_FILE", "NEW_USER_PERMISSION_UPLOAD"],
-    大小: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"], 文件大小: ["MAX_UPLOAD_SIZE"], 上传限制: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
-    上限: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "CACHE_MAX_MB"],
-    分片: ["CHUNK_UPLOAD_SIZE"], 大文件: ["CHUNK_UPLOAD_SIZE"], 续传: ["CHUNK_UPLOAD_SIZE"],
-    元数据: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"], 书籍信息: ["auto_fill_meta", "META_SELECTED_SOURCES"], 信息源: ["META_SELECTED_SOURCES", "douban_baseurl"],
-    源文件: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"], 保留: ["KEEP_UPLOAD_SOURCE_FILE"], 临时文件: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"], 暂存文件: ["KEEP_UPLOAD_SOURCE_FILE"],
-    删除源文件: ["REMOVE_IMPORTED_FILE"], 导入后删除: ["REMOVE_IMPORTED_FILE"],
+    扫描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"],
+    批量: ["scan_upload_path", "BATCH_ADD_IN_FORCE"],
+    扫描目录: ["scan_upload_path"],
+    导入目录: ["scan_upload_path"],
+    上传: [
+      "MAX_UPLOAD_SIZE",
+      "CHUNK_UPLOAD_SIZE",
+      "scan_upload_path",
+      "ALLOW_GUEST_UPLOAD",
+      "KEEP_UPLOAD_SOURCE_FILE",
+      "NEW_USER_PERMISSION_UPLOAD",
+    ],
+    大小: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"],
+    文件大小: ["MAX_UPLOAD_SIZE"],
+    上传限制: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
+    上限: [
+      "MAX_UPLOAD_SIZE",
+      "CHUNK_UPLOAD_SIZE",
+      "ENABLE_DOWNLOAD_QUOTA",
+      "GLOBAL_DOWNLOAD_QUOTA",
+      "CACHE_MAX_MB",
+    ],
+    分片: ["CHUNK_UPLOAD_SIZE"],
+    大文件: ["CHUNK_UPLOAD_SIZE"],
+    续传: ["CHUNK_UPLOAD_SIZE"],
+    元数据: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"],
+    书籍信息: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    信息源: ["META_SELECTED_SOURCES", "douban_baseurl"],
+    源文件: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"],
+    保留: ["KEEP_UPLOAD_SOURCE_FILE"],
+    临时文件: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"],
+    暂存文件: ["KEEP_UPLOAD_SOURCE_FILE"],
+    删除源文件: ["REMOVE_IMPORTED_FILE"],
+    导入后删除: ["REMOVE_IMPORTED_FILE"],
     // 导入与存储 · 导入规则
-    pdf: ["PDF_TILE_WITH_FILE_NAME", "PDF_READER"], 文件名: ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"], 书名: ["PDF_TILE_WITH_FILE_NAME"],
-    txt: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], txtz: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], 转换: ["ENABLE_TXT_TO_TXTZ_PLUGIN", "convert_timeout", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
-    服务端: ["ENABLE_SERVER_FILE_IMPORT"], 目录浏览: ["ENABLE_SERVER_FILE_IMPORT"], 服务器导入: ["ENABLE_SERVER_FILE_IMPORT"],
-    isbn: ["BATCH_ADD_IN_FORCE"], 强制: ["BATCH_ADD_IN_FORCE"], 无效: ["BATCH_ADD_IN_FORCE"], 强制添加: ["BATCH_ADD_IN_FORCE"],
-    一级目录: ["IMPORT_CATEGORY_WITH_FOLDER"], 目录分类: ["IMPORT_CATEGORY_WITH_FOLDER"], 自定义类别: ["IMPORT_CATEGORY_WITH_FOLDER"],
-    限流: ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"], 暂停: ["auto_fill_pause_on_throttle"], 自动暂停: ["auto_fill_pause_on_throttle"], 节流: ["auto_fill_pause_on_throttle"],
-    重复: ["UPLOAD_IGNORE_TITLE_CHECKING"], 同书: ["UPLOAD_IGNORE_TITLE_CHECKING"], 查重: ["UPLOAD_IGNORE_TITLE_CHECKING"], 同名书: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    pdf: ["PDF_TILE_WITH_FILE_NAME", "PDF_READER"],
+    文件名: ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"],
+    书名: ["PDF_TILE_WITH_FILE_NAME"],
+    txt: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    txtz: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    转换: [
+      "ENABLE_TXT_TO_TXTZ_PLUGIN",
+      "convert_timeout",
+      "ENABLE_BOOKS_TYPE_CONVERT_DIRECT",
+    ],
+    服务端: ["ENABLE_SERVER_FILE_IMPORT"],
+    目录浏览: ["ENABLE_SERVER_FILE_IMPORT"],
+    服务器导入: ["ENABLE_SERVER_FILE_IMPORT"],
+    isbn: ["BATCH_ADD_IN_FORCE"],
+    强制: ["BATCH_ADD_IN_FORCE"],
+    无效: ["BATCH_ADD_IN_FORCE"],
+    强制添加: ["BATCH_ADD_IN_FORCE"],
+    一级目录: ["IMPORT_CATEGORY_WITH_FOLDER"],
+    目录分类: ["IMPORT_CATEGORY_WITH_FOLDER"],
+    自定义类别: ["IMPORT_CATEGORY_WITH_FOLDER"],
+    限流: ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"],
+    暂停: ["auto_fill_pause_on_throttle"],
+    自动暂停: ["auto_fill_pause_on_throttle"],
+    节流: ["auto_fill_pause_on_throttle"],
+    重复: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    同书: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    查重: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    同名书: ["UPLOAD_IGNORE_TITLE_CHECKING"],
     // 导入与存储 · 自动导入 / 存储布局
-    监控: ["IMPORT_BY_INOTIFY", "UPDATE_CATEGORY_WITH_FOLDER_RENAME"], 自动导入: ["IMPORT_BY_INOTIFY"], inotify: ["IMPORT_BY_INOTIFY"], 监视: ["IMPORT_BY_INOTIFY"], 实时导入: ["IMPORT_BY_INOTIFY"],
-    重命名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"], 目录改名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
-    拼音: ["BOOK_NAMES_FORMAT"], utf8: ["BOOK_NAMES_FORMAT"], 存储: ["BOOK_NAMES_FORMAT", "TRASH"], 存储布局: ["BOOK_NAMES_FORMAT"], 编码: ["BOOK_NAMES_FORMAT"], 文件名模式: ["BOOK_NAMES_FORMAT"],
+    监控: ["IMPORT_BY_INOTIFY", "UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    自动导入: ["IMPORT_BY_INOTIFY"],
+    inotify: ["IMPORT_BY_INOTIFY"],
+    监视: ["IMPORT_BY_INOTIFY"],
+    实时导入: ["IMPORT_BY_INOTIFY"],
+    重命名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    目录改名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    拼音: ["BOOK_NAMES_FORMAT"],
+    utf8: ["BOOK_NAMES_FORMAT"],
+    存储: ["BOOK_NAMES_FORMAT", "TRASH"],
+    存储布局: ["BOOK_NAMES_FORMAT"],
+    编码: ["BOOK_NAMES_FORMAT"],
+    文件名模式: ["BOOK_NAMES_FORMAT"],
     // 推送与邮件 · 邮件服务
-    smtp: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption"], 服务器: ["smtp_server"], 账号: ["smtp_username"], 用户名: ["smtp_username"], 发件: ["smtp_server", "smtp_username"],
-    授权码: ["smtp_password"], 邮件密码: ["smtp_password"], 加密: ["smtp_encryption"], ssl: ["smtp_encryption", "SSL"], tls: ["smtp_encryption"], 端口: ["smtp_server", "smtp_encryption"],
-    邮件: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT", "RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
-    邮箱: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "SEND_MAIL_FOR_NEW_BOOKS"],
-    推送: ["DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "ALLOW_GUEST_PUSH", "NEW_USER_PERMISSION_PUSH", "smtp_server"],
-    kindle: ["DEVICES", "push_title", "smtp_server"], 邮件主题: ["push_title"], 邮件正文: ["push_content"],
-    提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 邮件提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 通知邮件: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"],
+    smtp: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption"],
+    服务器: ["smtp_server"],
+    账号: ["smtp_username"],
+    用户名: ["smtp_username"],
+    发件: ["smtp_server", "smtp_username"],
+    授权码: ["smtp_password"],
+    邮件密码: ["smtp_password"],
+    加密: ["smtp_encryption"],
+    ssl: ["smtp_encryption", "SSL"],
+    tls: ["smtp_encryption"],
+    端口: ["smtp_server", "smtp_encryption"],
+    邮件: [
+      "smtp_server",
+      "smtp_username",
+      "smtp_password",
+      "smtp_encryption",
+      "push_title",
+      "push_content",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+      "SIGNUP_MAIL_TITLE",
+      "SIGNUP_MAIL_CONTENT",
+      "RESET_MAIL_TITLE",
+      "RESET_MAIL_CONTENT",
+    ],
+    邮箱: [
+      "smtp_server",
+      "smtp_username",
+      "smtp_password",
+      "smtp_encryption",
+      "push_title",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+    ],
+    推送: [
+      "DEVICES",
+      "push_title",
+      "push_content",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+      "ALLOW_GUEST_PUSH",
+      "NEW_USER_PERMISSION_PUSH",
+      "smtp_server",
+    ],
+    kindle: ["DEVICES", "push_title", "smtp_server"],
+    邮件主题: ["push_title"],
+    邮件正文: ["push_content"],
+    提醒: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    邮件提醒: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    通知邮件: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"],
     // 推送与邮件 · 推送设备
-    设备: ["DEVICES"], 推送设备: ["DEVICES"], 阅读设备: ["DEVICES"], 设备管理: ["DEVICES"],
-    文石: ["DEVICES"], 掌阅: ["DEVICES"], 汉王: ["DEVICES"], 当当: ["DEVICES"], koreader: ["DEVICES"], duokan: ["DEVICES"], ireader: ["DEVICES"], boox: ["DEVICES"], purelibro: ["DEVICES"], ftp: ["DEVICES"],
+    设备: ["DEVICES"],
+    推送设备: ["DEVICES"],
+    阅读设备: ["DEVICES"],
+    设备管理: ["DEVICES"],
+    文石: ["DEVICES"],
+    掌阅: ["DEVICES"],
+    汉王: ["DEVICES"],
+    当当: ["DEVICES"],
+    koreader: ["DEVICES"],
+    duokan: ["DEVICES"],
+    ireader: ["DEVICES"],
+    boox: ["DEVICES"],
+    purelibro: ["DEVICES"],
+    ftp: ["DEVICES"],
     // 外部服务 · 信息源
-    信息: ["auto_fill_meta"], 刮削: ["auto_fill_meta", "META_SELECTED_SOURCES"], 抓取: ["auto_fill_meta", "META_SELECTED_SOURCES"],
-    频率: ["auto_fill_qpm"], 每分钟: ["auto_fill_qpm"], 填充频率: ["auto_fill_qpm"], 刮削频率: ["auto_fill_qpm"],
-    豆瓣: ["auto_fill_meta", "META_SELECTED_SOURCES", "douban_baseurl", "douban_apikey", "douban_max_count", "douban_v2_max_per_hour"], 书源: ["META_SELECTED_SOURCES", "auto_fill_meta"], 来源: ["META_SELECTED_SOURCES"], 选择来源: ["META_SELECTED_SOURCES"],
-    每小时: ["douban_v2_max_per_hour"], 每小时上限: ["douban_v2_max_per_hour"], 豆瓣频率: ["douban_v2_max_per_hour"],
-    镜像: ["douban_baseurl"], api: ["AI_API_URL", "AI_DEEPSEEK_API_KEY", "douban_apikey", "douban_baseurl"],
-    密钥: ["douban_apikey", "AI_DEEPSEEK_API_KEY", "cookie_secret", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"],
-    数量: ["douban_max_count", "MAIN_PAGE_RANDOM_COUNT", "MAIN_PAGE_RECENT_COUNT"],
+    信息: ["auto_fill_meta"],
+    刮削: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    抓取: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    频率: ["auto_fill_qpm"],
+    每分钟: ["auto_fill_qpm"],
+    填充频率: ["auto_fill_qpm"],
+    刮削频率: ["auto_fill_qpm"],
+    豆瓣: [
+      "auto_fill_meta",
+      "META_SELECTED_SOURCES",
+      "douban_baseurl",
+      "douban_apikey",
+      "douban_max_count",
+      "douban_v2_max_per_hour",
+    ],
+    书源: ["META_SELECTED_SOURCES", "auto_fill_meta"],
+    来源: ["META_SELECTED_SOURCES"],
+    选择来源: ["META_SELECTED_SOURCES"],
+    每小时: ["douban_v2_max_per_hour"],
+    每小时上限: ["douban_v2_max_per_hour"],
+    豆瓣频率: ["douban_v2_max_per_hour"],
+    镜像: ["douban_baseurl"],
+    api: [
+      "AI_API_URL",
+      "AI_DEEPSEEK_API_KEY",
+      "douban_apikey",
+      "douban_baseurl",
+    ],
+    密钥: [
+      "douban_apikey",
+      "AI_DEEPSEEK_API_KEY",
+      "cookie_secret",
+      "AI_MCP_TOKEN",
+      "BOOKBARN_TOKEN",
+    ],
+    数量: [
+      "douban_max_count",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "MAIN_PAGE_RECENT_COUNT",
+    ],
     // 外部服务 · 书栈 / AI
-    书栈: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"], barn: ["ENABLE_BOOKBARN"], token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"], 令牌: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"], 授权: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
-    ai: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_API_URL", "AI_MODEL", "AI_MCP_TOKEN", "AI_ALLOW_SET_CATEGORY", "AI_FILL_PROMPT"],
-    人工智能: ["AI_ENABLED"], 助手: ["AI_ENABLED"], deepseek: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_MODEL"],
-    模型: ["AI_MODEL"], 接口: ["AI_API_URL"], url: ["AI_API_URL", "douban_baseurl"],
-    提示词: ["AI_FILL_PROMPT"], 元信息: ["AI_FILL_PROMPT"],
-    mcp: ["AI_MCP_TOKEN"], 自动分类: ["AI_ALLOW_SET_CATEGORY"], 生成分类: ["AI_ALLOW_SET_CATEGORY"],
+    书栈: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"],
+    barn: ["ENABLE_BOOKBARN"],
+    token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    令牌: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    授权: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    索引: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    分词: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    书籍探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    关键词: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    目录: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    ai: [
+      "AI_ENABLED",
+      "AI_DEEPSEEK_API_KEY",
+      "AI_API_URL",
+      "AI_MODEL",
+      "AI_MCP_TOKEN",
+      "AI_ALLOW_SET_CATEGORY",
+      "AI_FILL_PROMPT",
+    ],
+    人工智能: ["AI_ENABLED"],
+    助手: ["AI_ENABLED"],
+    deepseek: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_MODEL"],
+    模型: ["AI_MODEL"],
+    接口: ["AI_API_URL"],
+    url: ["AI_API_URL", "douban_baseurl"],
+    提示词: ["AI_FILL_PROMPT"],
+    元信息: ["AI_FILL_PROMPT"],
+    mcp: ["AI_MCP_TOKEN"],
+    自动分类: ["AI_ALLOW_SET_CATEGORY"],
+    生成分类: ["AI_ALLOW_SET_CATEGORY"],
     // 服务与协议
-    webdav: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"], 挂载: ["ENABLE_WEBDAV_SERVICE"], 可写: ["WEBDAV_SYNC_FOLDER"], 可写目录: ["WEBDAV_SYNC_FOLDER"], 读写: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
-    opds: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"], 认证: ["ENABLE_OPDS_AUTH"], 目录服务: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"], 需要密码: ["ENABLE_OPDS_AUTH"],
-    订阅: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"], 播客: ["ENABLE_PODCAST_SERVICE"], podcast: ["ENABLE_PODCAST_SERVICE"], 听书: ["ENABLE_PODCAST_SERVICE", "ALLOW_GUEST_READ"], 有声: ["ENABLE_AUDIO_CONVERSION_LOG", "ENABLE_AUDIO_SUBTITLE", "ENABLE_PODCAST_SERVICE"], 有声书: ["ENABLE_PODCAST_SERVICE", "ENABLE_AUDIO_CONVERSION_LOG", "ENABLE_AUDIO_SUBTITLE"],
-    cdn: ["static_host"], 域名: ["static_host"], 加速: ["static_host", "PERFORMANCE_MODE"], 静态: ["static_host"], 静态资源: ["static_host"],
-    cookie: ["cookie_secret"], 安全: ["cookie_secret", "INVITE_MODE", "ENABLE_OPDS_AUTH", "SSL", "AI_MCP_TOKEN"], 随机密钥: ["cookie_secret"],
-    证书: ["SSL", "static_host"], https: ["SSL", "static_host"], ssl证书: ["SSL"], 凭据: ["SSL", "cookie_secret"],
+    webdav: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    挂载: ["ENABLE_WEBDAV_SERVICE"],
+    可写: ["WEBDAV_SYNC_FOLDER"],
+    可写目录: ["WEBDAV_SYNC_FOLDER"],
+    读写: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    opds: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
+    认证: ["ENABLE_OPDS_AUTH"],
+    目录服务: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
+    需要密码: ["ENABLE_OPDS_AUTH"],
+    订阅: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"],
+    播客: ["ENABLE_PODCAST_SERVICE"],
+    podcast: ["ENABLE_PODCAST_SERVICE"],
+    听书: ["ENABLE_PODCAST_SERVICE", "ALLOW_GUEST_READ"],
+    有声: [
+      "ENABLE_AUDIO_CONVERSION_LOG",
+      "ENABLE_AUDIO_SUBTITLE",
+      "ENABLE_PODCAST_SERVICE",
+    ],
+    有声书: [
+      "ENABLE_PODCAST_SERVICE",
+      "ENABLE_AUDIO_CONVERSION_LOG",
+      "ENABLE_AUDIO_SUBTITLE",
+    ],
+    cdn: ["static_host"],
+    域名: ["static_host"],
+    加速: ["static_host", "PERFORMANCE_MODE"],
+    静态: ["static_host"],
+    静态资源: ["static_host"],
+    cookie: ["cookie_secret"],
+    安全: [
+      "cookie_secret",
+      "INVITE_MODE",
+      "ENABLE_OPDS_AUTH",
+      "SSL",
+      "AI_MCP_TOKEN",
+    ],
+    随机密钥: ["cookie_secret"],
+    证书: ["SSL", "static_host"],
+    https: ["SSL", "static_host"],
+    ssl证书: ["SSL"],
+    凭据: ["SSL", "cookie_secret"],
     // 系统与性能 · 性能与缓存
-    极速: ["PERFORMANCE_MODE"], 性能: ["PERFORMANCE_MODE", "THUMB_CACHE"], 低配: ["PERFORMANCE_MODE"], 卡: ["PERFORMANCE_MODE", "THUMB_CACHE"], 慢: ["PERFORMANCE_MODE", "THUMB_CACHE"], 速度: ["PERFORMANCE_MODE"], 卡顿: ["PERFORMANCE_MODE", "THUMB_CACHE"],
-    缓存: ["THUMB_CACHE", "CACHE_MAX_MB"], 缩略图: ["THUMB_CACHE"], 容量: ["CACHE_MAX_MB"], mb: ["CACHE_MAX_MB"], 缓存清理: ["TRASH", "THUMB_CACHE"],
-    内存: ["LITE_GROUP_RESOURCES"], cpu: ["LITE_GROUP_RESOURCES", "PERFORMANCE_MODE"], 资源: ["LITE_GROUP_RESOURCES"], 省资源: ["LITE_GROUP_RESOURCES"],
-    精简: ["LITE_GROUP_RECOMMEND", "LITE_GROUP_FILES", "LITE_GROUP_BACKGROUND"], 后台: ["LITE_GROUP_BACKGROUND"], 后台任务: ["LITE_GROUP_BACKGROUND"],
-    搜索加速: ["LITE_GROUP_LISTING"], 列表加速: ["LITE_GROUP_LISTING"], 图片处理: ["LITE_GROUP_FILES"],
+    极速: ["PERFORMANCE_MODE"],
+    性能: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    低配: ["PERFORMANCE_MODE"],
+    卡: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    慢: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    速度: ["PERFORMANCE_MODE"],
+    卡顿: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    缓存: ["THUMB_CACHE", "CACHE_MAX_MB"],
+    缩略图: ["THUMB_CACHE"],
+    容量: ["CACHE_MAX_MB"],
+    mb: ["CACHE_MAX_MB"],
+    缓存清理: ["TRASH", "THUMB_CACHE"],
+    内存: ["LITE_GROUP_RESOURCES"],
+    cpu: ["LITE_GROUP_RESOURCES", "PERFORMANCE_MODE"],
+    资源: ["LITE_GROUP_RESOURCES"],
+    省资源: ["LITE_GROUP_RESOURCES"],
+    精简: ["LITE_GROUP_RECOMMEND", "LITE_GROUP_FILES", "LITE_GROUP_BACKGROUND"],
+    后台: ["LITE_GROUP_BACKGROUND"],
+    后台任务: ["LITE_GROUP_BACKGROUND"],
+    搜索加速: ["LITE_GROUP_LISTING"],
+    列表加速: ["LITE_GROUP_LISTING"],
+    图片处理: ["LITE_GROUP_FILES"],
     // 系统与性能 · 日志与调试
-    日志: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"], 调试: ["LOG_LEVEL_DEBUG"], debug: ["LOG_LEVEL_DEBUG"], 排错: ["LOG_LEVEL_DEBUG"], 转换日志: ["ENABLE_AUDIO_CONVERSION_LOG"],
-    字幕: ["ENABLE_AUDIO_SUBTITLE"], srt: ["ENABLE_AUDIO_SUBTITLE"],
-    重启: ["autoreload"], 生效: ["autoreload"], 超时: ["convert_timeout"], 时间: ["convert_timeout"], 转换超时: ["convert_timeout"],
+    日志: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"],
+    调试: ["LOG_LEVEL_DEBUG"],
+    debug: ["LOG_LEVEL_DEBUG"],
+    排错: ["LOG_LEVEL_DEBUG"],
+    转换日志: ["ENABLE_AUDIO_CONVERSION_LOG"],
+    字幕: ["ENABLE_AUDIO_SUBTITLE"],
+    srt: ["ENABLE_AUDIO_SUBTITLE"],
+    重启: ["autoreload"],
+    生效: ["autoreload"],
+    超时: ["convert_timeout"],
+    时间: ["convert_timeout"],
+    转换超时: ["convert_timeout"],
     // 系统与性能 · 更新与工具箱
-    更新: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], 版本: ["AUTO_CHECKING_NEW_VERSION"], 升级: ["AUTO_CHECKING_NEW_VERSION"], 检查: ["AUTO_CHECKING_NEW_VERSION"], 检查更新: ["AUTO_CHECKING_NEW_VERSION"],
-    工具箱: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], 开发者: ["ENABLE_TOOLBOX_DEV_MODE"], 商店: ["ENABLE_TOOLBOX_STORE"], 插件: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
-    插件市场: ["ENABLE_TOOLBOX_STORE"], 上传zip: ["ENABLE_TOOLBOX_DEV_MODE"],
+    更新: ["AUTO_CHECKING_NEW_VERSION"],
+    版本: ["AUTO_CHECKING_NEW_VERSION"],
+    升级: ["AUTO_CHECKING_NEW_VERSION"],
+    检查: ["AUTO_CHECKING_NEW_VERSION"],
+    检查更新: ["AUTO_CHECKING_NEW_VERSION"],
+    工具箱: ["ENABLE_TOOLBOX_DEV_MODE"],
+    开发者: ["ENABLE_TOOLBOX_DEV_MODE"],
+    插件: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    上传zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // 系统与性能 · 维护与清理
-    回收站: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁盘: ["TRASH"], 空间: ["TRASH", "CACHE_MAX_MB"], 删除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"], 垃圾桶: ["TRASH"],
+    回收站: ["TRASH"],
+    清理: ["TRASH", "REMOVE_IMPORTED_FILE"],
+    磁盘: ["TRASH"],
+    空间: ["TRASH", "CACHE_MAX_MB"],
+    删除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
+    垃圾桶: ["TRASH"],
   },
   "zh-TW": {
     // 網站與外觀 · 網站標識
-    站名: ["site_title"], 網站標題: ["site_title"], 網站名稱: ["site_title"], 名稱: ["site_title", "DEVICES"], 標題: ["site_title", "push_title"],
-    圖示: ["site_icon"], 網站圖示: ["site_icon"], favicon: ["site_icon"], logo: ["site_icon"], 徽標: ["site_icon"],
-    公告: ["HEADER"], 告示: ["HEADER"], 通知: ["HEADER", "SEND_MAIL_FOR_NEW_BOOKS"],
-    頁尾: ["FOOTER"], 頁腳: ["FOOTER"], 腳註: ["FOOTER"], 底部: ["FOOTER"], 版權: ["FOOTER"],
-    浮水印: ["FOOTER_WATERMARK"], 水印: ["FOOTER_WATERMARK"],
-    預設連結: ["SITE_URL"], 存取連結: ["SITE_URL"], 分享連結: ["SITE_URL", "ENABLE_SHARE_LINK"], 分享網址: ["SITE_URL"], 對外網址: ["SITE_URL"], 外網: ["SITE_URL"], 內網: ["SITE_URL"], 二維碼: ["SITE_URL"],
-    語言: ["site_language", "DEFAULT_LANGUAGE"], 語系: ["site_language"], 中文: ["site_language"], english: ["site_language"], 繁體: ["site_language"], 簡體: ["site_language"], 多語言: ["site_language", "DEFAULT_LANGUAGE"], 切換: ["site_language"], 預設語言: ["DEFAULT_LANGUAGE"],
-    時區: ["site_timezone"], 系統時區: ["site_timezone"], 時區設定: ["site_timezone"], 東八區: ["site_timezone"], 格林威治: ["site_timezone"], 跨天: ["site_timezone"], 統計口徑: ["site_timezone"], utc: ["site_timezone"], timezone: ["site_timezone"],
-    首頁: ["INDEX_PAGE_TYPE", "MAIN_PAGE_RANDOM_COUNT", "MAIN_PAGE_RECENT_COUNT"], 首頁類型: ["INDEX_PAGE_TYPE"],
-    首頁卡片: ["HOMEPAGE_CONFIG"], 自訂卡片: ["HOMEPAGE_CONFIG"], 卡片: ["HOMEPAGE_CONFIG"], 作者卡片: ["HOMEPAGE_CONFIG"], 標籤卡片: ["HOMEPAGE_CONFIG"], 叢書卡片: ["HOMEPAGE_CONFIG"], 語言卡片: ["HOMEPAGE_CONFIG"], 評分卡片: ["HOMEPAGE_CONFIG"], 主頁: ["INDEX_PAGE_TYPE"],
-    項目連結: ["HIDE_PROJECT_LINKS"], 隱藏連結: ["HIDE_PROJECT_LINKS"], 開源連結: ["HIDE_PROJECT_LINKS"],
-    友情連結: ["FRIENDS"], 友鏈: ["FRIENDS"], 連結: ["FRIENDS", "HIDE_PROJECT_LINKS", "douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"],
-    網址: ["douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"], 位址: ["douban_baseurl", "AI_API_URL", "static_host", "smtp_server", "SITE_URL"],
+    站名: ["site_title"],
+    網站標題: ["site_title"],
+    網站名稱: ["site_title"],
+    名稱: ["site_title", "DEVICES"],
+    標題: ["site_title", "push_title"],
+    圖示: ["site_icon"],
+    網站圖示: ["site_icon"],
+    favicon: ["site_icon"],
+    logo: ["site_icon"],
+    徽標: ["site_icon"],
+    頁面樣式: ["site_theme"],
+    預設樣式: ["site_theme"],
+    深淺色: ["site_theme"],
+    深色: ["site_theme"],
+    淺色: ["site_theme"],
+    暗黑: ["site_theme"],
+    明亮: ["site_theme"],
+    配色: ["site_theme"],
+    配色方案: ["site_theme"],
+    公告: ["HEADER"],
+    告示: ["HEADER"],
+    通知: ["HEADER", "SEND_MAIL_FOR_NEW_BOOKS"],
+    頁尾: ["FOOTER"],
+    頁腳: ["FOOTER"],
+    腳註: ["FOOTER"],
+    底部: ["FOOTER"],
+    版權: ["FOOTER"],
+    浮水印: ["FOOTER_WATERMARK"],
+    水印: ["FOOTER_WATERMARK"],
+    預設連結: ["SITE_URL"],
+    存取連結: ["SITE_URL"],
+    分享連結: ["SITE_URL", "ENABLE_SHARE_LINK"],
+    分享網址: ["SITE_URL"],
+    對外網址: ["SITE_URL"],
+    外網: ["SITE_URL"],
+    內網: ["SITE_URL"],
+    二維碼: ["SITE_URL"],
+    語言: ["site_language", "DEFAULT_LANGUAGE"],
+    語系: ["site_language"],
+    中文: ["site_language"],
+    english: ["site_language"],
+    繁體: ["site_language"],
+    簡體: ["site_language"],
+    多語言: ["site_language", "DEFAULT_LANGUAGE"],
+    切換: ["site_language"],
+    預設語言: ["DEFAULT_LANGUAGE"],
+    時區: ["site_timezone"],
+    系統時區: ["site_timezone"],
+    時區設定: ["site_timezone"],
+    東八區: ["site_timezone"],
+    格林威治: ["site_timezone"],
+    跨天: ["site_timezone"],
+    統計口徑: ["site_timezone"],
+    utc: ["site_timezone"],
+    timezone: ["site_timezone"],
+    首頁: [
+      "INDEX_PAGE_TYPE",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "MAIN_PAGE_RECENT_COUNT",
+    ],
+    首頁類型: ["INDEX_PAGE_TYPE"],
+    首頁卡片: ["HOMEPAGE_CONFIG"],
+    自訂卡片: ["HOMEPAGE_CONFIG"],
+    卡片: ["HOMEPAGE_CONFIG"],
+    作者卡片: ["HOMEPAGE_CONFIG"],
+    標籤卡片: ["HOMEPAGE_CONFIG"],
+    叢書卡片: ["HOMEPAGE_CONFIG"],
+    語言卡片: ["HOMEPAGE_CONFIG"],
+    評分卡片: ["HOMEPAGE_CONFIG"],
+    主頁: ["INDEX_PAGE_TYPE"],
+    項目連結: ["HIDE_PROJECT_LINKS"],
+    隱藏連結: ["HIDE_PROJECT_LINKS"],
+    開源連結: ["HIDE_PROJECT_LINKS"],
+    友情連結: ["FRIENDS"],
+    友鏈: ["FRIENDS"],
+    連結: [
+      "FRIENDS",
+      "HIDE_PROJECT_LINKS",
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+      "SITE_URL",
+    ],
+    網址: ["douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"],
+    位址: [
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+      "smtp_server",
+      "SITE_URL",
+    ],
     // 網站與外觀 · 首頁與列表
-    隨機: ["MAIN_PAGE_RANDOM_COUNT"], 推薦: ["RECOMMEND_ENABLE", "RECOMMEND_USE_CROWD", "ENABLE_BOOK_RECOMMEND_TO_OTHERS", "MAIN_PAGE_RANDOM_COUNT"], 智慧: ["RECOMMEND_ENABLE"], 智慧推薦: ["RECOMMEND_ENABLE"],
-    協同: ["RECOMMEND_USE_CROWD"], 協同過濾: ["RECOMMEND_USE_CROWD"], 參考他人: ["RECOMMEND_USE_CROWD"],
-    新書: ["MAIN_PAGE_RECENT_COUNT", "SEND_MAIL_FOR_NEW_BOOKS"], 最新: ["MAIN_PAGE_RECENT_COUNT"], 最近更新: ["MAIN_PAGE_RECENT_COUNT"], 新書推薦: ["MAIN_PAGE_RECENT_COUNT"],
-    分頁: ["DEFAULT_PAGE_SIZE"], 每頁: ["DEFAULT_PAGE_SIZE"], 每頁數量: ["DEFAULT_PAGE_SIZE"],
-    側邊欄: ["SIDEBAR_ITEMS"], 側欄: ["SIDEBAR_ITEMS"], 選單: ["SIDEBAR_ITEMS"], 導覽列: ["SIDEBAR_ITEMS"], 側邊導覽: ["SIDEBAR_ITEMS"],
-    首頁顯示: ["HOMEPAGE_CONFIG"], 首頁模組: ["HOMEPAGE_CONFIG"],
-    統計: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"], banner: ["HOMEPAGE_CONFIG"], 閱讀統計: ["HOMEPAGE_CONFIG"],
-    在讀: ["HOMEPAGE_CONFIG"], 正在閱讀: ["HOMEPAGE_CONFIG"],
-    書單: ["HOMEPAGE_CONFIG", "BOOK_NAV"], 書單推薦: ["HOMEPAGE_CONFIG"], 推薦書單: ["HOMEPAGE_CONFIG"],
-    動效: ["ENABLE_HOME_MOTION"], 減少動效: ["ENABLE_HOME_MOTION"], 減弱動態效果: ["ENABLE_HOME_MOTION"],
-    動畫: ["ENABLE_HOME_MOTION"], 輪播: ["ENABLE_HOME_MOTION"], 自動捲動: ["ENABLE_HOME_MOTION"],
-    進場動畫: ["ENABLE_HOME_MOTION"], 淡入: ["ENABLE_HOME_MOTION"], 書單捲動: ["ENABLE_HOME_MOTION"], 封面捲動: ["ENABLE_HOME_MOTION"],
-    推薦給他人: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"], 他人推薦: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"], "留言": ["ENABLE_USER_MEMOS"],
-    實體書: ["ENABLE_PHYSICAL_BOOKS", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"], 紙書: ["ENABLE_PHYSICAL_BOOKS"], 紙本書: ["ENABLE_PHYSICAL_BOOKS"], 書架: ["ENABLE_PHYSICAL_BOOKS"], 印刷: ["ENABLE_PHYSICAL_BOOKS"],
-    類型轉換: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"], 直接轉換: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"], 格式轉換: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    隨機: ["MAIN_PAGE_RANDOM_COUNT"],
+    推薦: [
+      "RECOMMEND_ENABLE",
+      "RECOMMEND_USE_CROWD",
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+      "MAIN_PAGE_RANDOM_COUNT",
+    ],
+    智慧: ["RECOMMEND_ENABLE"],
+    智慧推薦: ["RECOMMEND_ENABLE"],
+    協同: ["RECOMMEND_USE_CROWD"],
+    協同過濾: ["RECOMMEND_USE_CROWD"],
+    參考他人: ["RECOMMEND_USE_CROWD"],
+    新書: ["MAIN_PAGE_RECENT_COUNT", "SEND_MAIL_FOR_NEW_BOOKS"],
+    最新: ["MAIN_PAGE_RECENT_COUNT"],
+    最近更新: ["MAIN_PAGE_RECENT_COUNT"],
+    新書推薦: ["MAIN_PAGE_RECENT_COUNT"],
+    分頁: ["DEFAULT_PAGE_SIZE"],
+    每頁: ["DEFAULT_PAGE_SIZE"],
+    每頁數量: ["DEFAULT_PAGE_SIZE"],
+    側邊欄: ["SIDEBAR_ITEMS"],
+    側欄: ["SIDEBAR_ITEMS"],
+    選單: ["SIDEBAR_ITEMS"],
+    導覽列: ["SIDEBAR_ITEMS"],
+    側邊導覽: ["SIDEBAR_ITEMS"],
+    首頁顯示: ["HOMEPAGE_CONFIG"],
+    首頁模組: ["HOMEPAGE_CONFIG"],
+    統計: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    banner: ["HOMEPAGE_CONFIG"],
+    閱讀統計: ["HOMEPAGE_CONFIG"],
+    在讀: ["HOMEPAGE_CONFIG"],
+    正在閱讀: ["HOMEPAGE_CONFIG"],
+    書單: ["HOMEPAGE_CONFIG", "BOOK_NAV"],
+    書單推薦: ["HOMEPAGE_CONFIG"],
+    推薦書單: ["HOMEPAGE_CONFIG"],
+    動效: ["ENABLE_HOME_MOTION"],
+    減少動效: ["ENABLE_HOME_MOTION"],
+    減弱動態效果: ["ENABLE_HOME_MOTION"],
+    動畫: ["ENABLE_HOME_MOTION"],
+    輪播: ["ENABLE_HOME_MOTION"],
+    自動捲動: ["ENABLE_HOME_MOTION"],
+    進場動畫: ["ENABLE_HOME_MOTION"],
+    淡入: ["ENABLE_HOME_MOTION"],
+    書單捲動: ["ENABLE_HOME_MOTION"],
+    封面捲動: ["ENABLE_HOME_MOTION"],
+    推薦給他人: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"],
+    他人推薦: ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"],
+    留言: ["ENABLE_USER_MEMOS"],
+    實體書: ["ENABLE_PHYSICAL_BOOKS", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    紙書: ["ENABLE_PHYSICAL_BOOKS"],
+    紙本書: ["ENABLE_PHYSICAL_BOOKS"],
+    書架: ["ENABLE_PHYSICAL_BOOKS"],
+    印刷: ["ENABLE_PHYSICAL_BOOKS"],
+    類型轉換: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    直接轉換: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    格式轉換: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
     // 網站與外觀 · 書籍分類
-    分類: ["BOOK_NAV", "IMPORT_CATEGORY_WITH_FOLDER", "ENABLE_FOLDER_BROWSE", "AI_ALLOW_SET_CATEGORY"], 導覽: ["BOOK_NAV"], 標籤: ["BOOK_NAV"],
-    分類導覽: ["BOOK_NAV"], 分類管理: ["BOOK_NAV"], 分類樹: ["BOOK_NAV"],
+    分類: [
+      "BOOK_NAV",
+      "IMPORT_CATEGORY_WITH_FOLDER",
+      "ENABLE_FOLDER_BROWSE",
+      "AI_ALLOW_SET_CATEGORY",
+    ],
+    導覽: ["BOOK_NAV"],
+    標籤: ["BOOK_NAV"],
+    分類導覽: ["BOOK_NAV"],
+    分類管理: ["BOOK_NAV"],
+    分類樹: ["BOOK_NAV"],
     // 閱讀與內容 · 閱讀器與同步
-    閱讀器: ["EPUB_VIEWER", "PDF_READER", "DEVICES"], epub: ["EPUB_VIEWER"], epubjs: ["EPUB_VIEWER"], myreader: ["EPUB_VIEWER", "PDF_READER", "ENABLE_DATA_SYNC"], 閱讀引擎: ["EPUB_VIEWER"],
-    同步: ["ENABLE_DATA_SYNC", "ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"], 進度: ["ENABLE_DATA_SYNC"], 閱讀資料: ["ENABLE_DATA_SYNC"], 跨裝置: ["ENABLE_DATA_SYNC", "DEVICES"],
-    封面: ["USE_DYNAMIC_COVER", "ENABLE_STAMP_FEATURE", "THUMB_CACHE"], 動態封面: ["USE_DYNAMIC_COVER"], 書封: ["USE_DYNAMIC_COVER"],
-    作者: ["ENABLE_AUTHOR_INFO"], 簡介: ["ENABLE_AUTHOR_INFO"], 頭像: ["ENABLE_AUTHOR_INFO"], 作者資訊: ["ENABLE_AUTHOR_INFO"],
-    隱私: ["ALLOW_USER_DISABLE_STATISTIC"], 採集: ["ALLOW_USER_DISABLE_STATISTIC"], 資料採集: ["ALLOW_USER_DISABLE_STATISTIC"],
-    筆記: ["ENABLE_SHARED_NOTES"], 劃線: ["ENABLE_SHARED_NOTES"], 標註: ["ENABLE_SHARED_NOTES"], 分享筆記: ["ENABLE_SHARED_NOTES"],
+    閱讀器: ["EPUB_VIEWER", "PDF_READER", "DEVICES"],
+    epub: ["EPUB_VIEWER"],
+    epubjs: ["EPUB_VIEWER"],
+    myreader: ["EPUB_VIEWER", "PDF_READER", "ENABLE_DATA_SYNC"],
+    閱讀引擎: ["EPUB_VIEWER"],
+    同步: ["ENABLE_DATA_SYNC", "ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    進度: ["ENABLE_DATA_SYNC"],
+    閱讀資料: ["ENABLE_DATA_SYNC"],
+    跨裝置: ["ENABLE_DATA_SYNC", "DEVICES"],
+    封面: ["USE_DYNAMIC_COVER", "ENABLE_STAMP_FEATURE", "THUMB_CACHE"],
+    動態封面: ["USE_DYNAMIC_COVER"],
+    書封: ["USE_DYNAMIC_COVER"],
+    作者: ["ENABLE_AUTHOR_INFO"],
+    簡介: ["ENABLE_AUTHOR_INFO"],
+    頭像: ["ENABLE_AUTHOR_INFO"],
+    作者資訊: ["ENABLE_AUTHOR_INFO"],
+    隱私: ["ALLOW_USER_DISABLE_STATISTIC"],
+    採集: ["ALLOW_USER_DISABLE_STATISTIC"],
+    資料採集: ["ALLOW_USER_DISABLE_STATISTIC"],
+    筆記: ["ENABLE_SHARED_NOTES"],
+    劃線: ["ENABLE_SHARED_NOTES"],
+    標註: ["ENABLE_SHARED_NOTES"],
+    分享筆記: ["ENABLE_SHARED_NOTES"],
     // 閱讀與內容 · 詞典
-    詞典: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    字典: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    翻譯: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    生詞: ["READER_MYDICTS"], 查詞: ["READER_MYDICTS"], 劃詞: ["READER_MYDICTS"],
-    百科: ["READER_DICT_BAIKE_ENABLED"], 百度百科: ["READER_DICT_BAIKE_ENABLED"],
+    詞典: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    字典: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    翻譯: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    生詞: ["READER_MYDICTS"],
+    查詞: ["READER_MYDICTS"],
+    劃詞: ["READER_MYDICTS"],
+    百科: ["READER_DICT_BAIKE_ENABLED"],
+    百度百科: ["READER_DICT_BAIKE_ENABLED"],
     // 閱讀與內容 · 書評與互動
-    評論: ["ENABLE_BOOK_REVIEW", "REVIEW_REQUIRES_APPROVAL", "ENABLE_BOOK_RECOMMEND_TO_OTHERS"], 評分: ["ENABLE_BOOK_REVIEW"], 書評: ["ENABLE_BOOK_REVIEW"], 打分: ["ENABLE_BOOK_REVIEW"], 星等: ["ENABLE_BOOK_REVIEW"],
-    審核: ["REVIEW_REQUIRES_APPROVAL", "ENABLE_AUTO_NEW_USER_APPROVAL"], 先審後發: ["REVIEW_REQUIRES_APPROVAL"],
+    評論: [
+      "ENABLE_BOOK_REVIEW",
+      "REVIEW_REQUIRES_APPROVAL",
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+    ],
+    評分: ["ENABLE_BOOK_REVIEW"],
+    書評: ["ENABLE_BOOK_REVIEW"],
+    打分: ["ENABLE_BOOK_REVIEW"],
+    星等: ["ENABLE_BOOK_REVIEW"],
+    審核: ["REVIEW_REQUIRES_APPROVAL", "ENABLE_AUTO_NEW_USER_APPROVAL"],
+    先審後發: ["REVIEW_REQUIRES_APPROVAL"],
     // 閱讀與內容 · 實體書與圖章
-    資料夾: ["ENABLE_FOLDER_BROWSE"], 層級: ["ENABLE_FOLDER_BROWSE"], 多層目錄: ["ENABLE_FOLDER_BROWSE"], 多級分類: ["ENABLE_FOLDER_BROWSE"],
-    圖章: ["ENABLE_STAMP_FEATURE"], 蓋章: ["ENABLE_STAMP_FEATURE"], 印章: ["ENABLE_STAMP_FEATURE"],
+    資料夾: ["ENABLE_FOLDER_BROWSE"],
+    層級: ["ENABLE_FOLDER_BROWSE"],
+    多層目錄: ["ENABLE_FOLDER_BROWSE"],
+    多級分類: ["ENABLE_FOLDER_BROWSE"],
+    圖章: ["ENABLE_STAMP_FEATURE"],
+    蓋章: ["ENABLE_STAMP_FEATURE"],
+    印章: ["ENABLE_STAMP_FEATURE"],
     // 用戶與訪問 · 存取權限
-    訪客: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    遊客: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    匿名: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"], 免登入: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"], 未登入: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
-    線上閱讀: ["ALLOW_GUEST_READ"], 試閱: ["ALLOW_GUEST_READ"],
-    分享: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"], 直連: ["ENABLE_SHARE_LINK"], 連結閱讀: ["ENABLE_SHARE_LINK"], 分享閱讀: ["ENABLE_SHARE_LINK"],
+    訪客: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    遊客: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    匿名: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
+    免登入: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    未登入: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
+    線上閱讀: ["ALLOW_GUEST_READ"],
+    試閱: ["ALLOW_GUEST_READ"],
+    分享: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"],
+    直連: ["ENABLE_SHARE_LINK"],
+    連結閱讀: ["ENABLE_SHARE_LINK"],
+    分享閱讀: ["ENABLE_SHARE_LINK"],
     // 用戶與訪問 · 註冊與邀請
-    邀請: ["INVITE_MODE", "INVITE_CODE"], 私人: ["INVITE_MODE"], 私人圖書館: ["INVITE_MODE"], 私密: ["INVITE_MODE"], 存取碼: ["INVITE_MODE", "INVITE_CODE"], 註冊碼: ["INVITE_CODE", "INVITE_MODE"], 邀請碼: ["INVITE_CODE", "INVITE_MODE"], 封閉: ["INVITE_MODE"],
-    密碼鎖: ["INVITE_MODE", "INVITE_CODE"], 通關密語: ["INVITE_CODE"],
-    提示語: ["INVITE_MESSAGE"], 歡迎詞: ["INVITE_MESSAGE"], 邀請訊息: ["INVITE_MESSAGE"],
-    註冊: ["ALLOW_REGISTER", "SIGNUP_MAIL_TITLE", "ENABLE_AUTO_NEW_USER_APPROVAL"], 開放註冊: ["ALLOW_REGISTER"], 信箱註冊: ["ALLOW_REGISTER"],
-    啟用: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"], 啟用信: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"], 驗證信: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
-    重設: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], 找回: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], 重設密碼: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], 忘記密碼: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
-    主旨: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"], 主題: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"], 內文: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"], 內容: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT", "INVITE_MESSAGE"],
+    邀請: ["INVITE_MODE", "INVITE_CODE"],
+    私人: ["INVITE_MODE"],
+    私人圖書館: ["INVITE_MODE"],
+    私密: ["INVITE_MODE"],
+    存取碼: ["INVITE_MODE", "INVITE_CODE"],
+    註冊碼: ["INVITE_CODE", "INVITE_MODE"],
+    邀請碼: ["INVITE_CODE", "INVITE_MODE"],
+    封閉: ["INVITE_MODE"],
+    密碼鎖: ["INVITE_MODE", "INVITE_CODE"],
+    通關密語: ["INVITE_CODE"],
+    提示語: ["INVITE_MESSAGE"],
+    歡迎詞: ["INVITE_MESSAGE"],
+    邀請訊息: ["INVITE_MESSAGE"],
+    註冊: [
+      "ALLOW_REGISTER",
+      "SIGNUP_MAIL_TITLE",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+    ],
+    開放註冊: ["ALLOW_REGISTER"],
+    信箱註冊: ["ALLOW_REGISTER"],
+    啟用: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    啟用信: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    驗證信: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    重設: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    找回: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    重設密碼: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    忘記密碼: ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    主旨: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"],
+    主題: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"],
+    內文: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"],
+    內容: [
+      "push_content",
+      "RESET_MAIL_CONTENT",
+      "SIGNUP_MAIL_CONTENT",
+      "INVITE_MESSAGE",
+    ],
     // 用戶與訪問 · 預設權限與配額
-    審批: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"], 自動審批: ["ENABLE_AUTO_NEW_USER_APPROVAL"],
-    新使用者: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"],
-    權限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], 預設權限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH"], 管理權限: ["NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE"], 編輯: ["NEW_USER_PERMISSION_EDIT"],
-    白名單: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 黑名單: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    可見: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 封鎖: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 不可見: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    範圍: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 閱讀範圍: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    配額: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 下載: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "ALLOW_GUEST_DOWNLOAD", "NEW_USER_PERMISSION_DOWNLOAD"], 每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
-    訪客下載: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], 下載本數: ["GUEST_DOWNLOAD_QUOTA"], 每ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
-    下載限制: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 每日下載: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    審批: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"],
+    自動審批: ["ENABLE_AUTO_NEW_USER_APPROVAL"],
+    新使用者: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+      "DEFAULT_READ_RANGE",
+    ],
+    權限: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ALLOW_READ_RANGE_SETTING",
+    ],
+    預設權限: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+    ],
+    管理權限: [
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+    ],
+    編輯: ["NEW_USER_PERMISSION_EDIT"],
+    白名單: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    黑名單: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    可見: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    封鎖: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    不可見: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    範圍: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    閱讀範圍: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    配額: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    下載: [
+      "ENABLE_DOWNLOAD_QUOTA",
+      "GLOBAL_DOWNLOAD_QUOTA",
+      "ALLOW_GUEST_DOWNLOAD",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+    ],
+    每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    訪客下載: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    下載本數: ["GUEST_DOWNLOAD_QUOTA"],
+    每ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    下載限制: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    每日下載: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     // 用戶與訪問 · 社群登入
-    登入: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "NEW_USER_PERMISSION_LOGIN"], 第三方: ["SOCIALS"], 社群: ["SOCIALS"], 社群網路: ["SOCIALS"], oauth: ["SOCIALS"], qq: ["SOCIALS"], 微信: ["SOCIALS"], 微博: ["SOCIALS"], github: ["SOCIALS"],
-    單一登入: ["SOCIALS"], 第三方登入: ["SOCIALS"],
+    登入: [
+      "SOCIALS",
+      "ALLOW_REGISTER",
+      "INVITE_MODE",
+      "NEW_USER_PERMISSION_LOGIN",
+    ],
+    第三方: ["SOCIALS"],
+    社群: ["SOCIALS"],
+    社群網路: ["SOCIALS"],
+    oauth: ["SOCIALS"],
+    qq: ["SOCIALS"],
+    微信: ["SOCIALS"],
+    微博: ["SOCIALS"],
+    github: ["SOCIALS"],
+    單一登入: ["SOCIALS"],
+    第三方登入: ["SOCIALS"],
     // 匯入與儲存 · 上傳
-    掃描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"], 批次: ["scan_upload_path", "BATCH_ADD_IN_FORCE"], 掃描目錄: ["scan_upload_path"], 匯入目錄: ["scan_upload_path"],
-    上傳: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "scan_upload_path", "ALLOW_GUEST_UPLOAD", "KEEP_UPLOAD_SOURCE_FILE", "NEW_USER_PERMISSION_UPLOAD"],
-    大小: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"], 檔案大小: ["MAX_UPLOAD_SIZE"], 上傳限制: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
-    上限: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "CACHE_MAX_MB"],
-    分片: ["CHUNK_UPLOAD_SIZE"], 大檔案: ["CHUNK_UPLOAD_SIZE"], 續傳: ["CHUNK_UPLOAD_SIZE"],
-    詮釋資料: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"], 中介資料: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"], 書籍資訊: ["auto_fill_meta", "META_SELECTED_SOURCES"], 資訊來源: ["META_SELECTED_SOURCES", "douban_baseurl"],
-    來源檔案: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"], 保留: ["KEEP_UPLOAD_SOURCE_FILE"], 暫存檔案: ["KEEP_UPLOAD_SOURCE_FILE"], 原始檔: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"],
-    刪除原始檔: ["REMOVE_IMPORTED_FILE"], 匯入後刪除: ["REMOVE_IMPORTED_FILE"],
+    掃描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"],
+    批次: ["scan_upload_path", "BATCH_ADD_IN_FORCE"],
+    掃描目錄: ["scan_upload_path"],
+    匯入目錄: ["scan_upload_path"],
+    上傳: [
+      "MAX_UPLOAD_SIZE",
+      "CHUNK_UPLOAD_SIZE",
+      "scan_upload_path",
+      "ALLOW_GUEST_UPLOAD",
+      "KEEP_UPLOAD_SOURCE_FILE",
+      "NEW_USER_PERMISSION_UPLOAD",
+    ],
+    大小: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"],
+    檔案大小: ["MAX_UPLOAD_SIZE"],
+    上傳限制: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
+    上限: [
+      "MAX_UPLOAD_SIZE",
+      "CHUNK_UPLOAD_SIZE",
+      "ENABLE_DOWNLOAD_QUOTA",
+      "GLOBAL_DOWNLOAD_QUOTA",
+      "CACHE_MAX_MB",
+    ],
+    分片: ["CHUNK_UPLOAD_SIZE"],
+    大檔案: ["CHUNK_UPLOAD_SIZE"],
+    續傳: ["CHUNK_UPLOAD_SIZE"],
+    詮釋資料: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"],
+    中介資料: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"],
+    書籍資訊: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    資訊來源: ["META_SELECTED_SOURCES", "douban_baseurl"],
+    來源檔案: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"],
+    保留: ["KEEP_UPLOAD_SOURCE_FILE"],
+    暫存檔案: ["KEEP_UPLOAD_SOURCE_FILE"],
+    原始檔: ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"],
+    刪除原始檔: ["REMOVE_IMPORTED_FILE"],
+    匯入後刪除: ["REMOVE_IMPORTED_FILE"],
     // 匯入與儲存 · 匯入規則
-    pdf: ["PDF_TILE_WITH_FILE_NAME", "PDF_READER"], 檔名: ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"], 書名: ["PDF_TILE_WITH_FILE_NAME"],
-    txt: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], txtz: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], 轉換: ["ENABLE_TXT_TO_TXTZ_PLUGIN", "convert_timeout", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
-    伺服器: ["ENABLE_SERVER_FILE_IMPORT", "smtp_server"], 目錄瀏覽: ["ENABLE_SERVER_FILE_IMPORT"], 伺服器匯入: ["ENABLE_SERVER_FILE_IMPORT"],
-    isbn: ["BATCH_ADD_IN_FORCE"], 強制: ["BATCH_ADD_IN_FORCE"], 無效: ["BATCH_ADD_IN_FORCE"], 強制加入: ["BATCH_ADD_IN_FORCE"],
-    第一層目錄: ["IMPORT_CATEGORY_WITH_FOLDER"], 目錄分類: ["IMPORT_CATEGORY_WITH_FOLDER"], 自訂類別: ["IMPORT_CATEGORY_WITH_FOLDER"],
-    限流: ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"], 暫停: ["auto_fill_pause_on_throttle"], 自動暫停: ["auto_fill_pause_on_throttle"], 節流: ["auto_fill_pause_on_throttle"],
-    重複: ["UPLOAD_IGNORE_TITLE_CHECKING"], 同書: ["UPLOAD_IGNORE_TITLE_CHECKING"], 重複檢查: ["UPLOAD_IGNORE_TITLE_CHECKING"], 同名書: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    pdf: ["PDF_TILE_WITH_FILE_NAME", "PDF_READER"],
+    檔名: ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"],
+    書名: ["PDF_TILE_WITH_FILE_NAME"],
+    txt: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    txtz: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    轉換: [
+      "ENABLE_TXT_TO_TXTZ_PLUGIN",
+      "convert_timeout",
+      "ENABLE_BOOKS_TYPE_CONVERT_DIRECT",
+    ],
+    伺服器: ["ENABLE_SERVER_FILE_IMPORT", "smtp_server"],
+    目錄瀏覽: ["ENABLE_SERVER_FILE_IMPORT"],
+    伺服器匯入: ["ENABLE_SERVER_FILE_IMPORT"],
+    isbn: ["BATCH_ADD_IN_FORCE"],
+    強制: ["BATCH_ADD_IN_FORCE"],
+    無效: ["BATCH_ADD_IN_FORCE"],
+    強制加入: ["BATCH_ADD_IN_FORCE"],
+    第一層目錄: ["IMPORT_CATEGORY_WITH_FOLDER"],
+    目錄分類: ["IMPORT_CATEGORY_WITH_FOLDER"],
+    自訂類別: ["IMPORT_CATEGORY_WITH_FOLDER"],
+    限流: ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"],
+    暫停: ["auto_fill_pause_on_throttle"],
+    自動暫停: ["auto_fill_pause_on_throttle"],
+    節流: ["auto_fill_pause_on_throttle"],
+    重複: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    同書: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    重複檢查: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    同名書: ["UPLOAD_IGNORE_TITLE_CHECKING"],
     // 匯入與儲存 · 自動匯入 / 儲存布局
-    監控: ["IMPORT_BY_INOTIFY", "UPDATE_CATEGORY_WITH_FOLDER_RENAME"], 自動匯入: ["IMPORT_BY_INOTIFY"], inotify: ["IMPORT_BY_INOTIFY"], 監視: ["IMPORT_BY_INOTIFY"], 即時匯入: ["IMPORT_BY_INOTIFY"],
-    重新命名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"], 目錄改名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
-    拼音: ["BOOK_NAMES_FORMAT"], utf8: ["BOOK_NAMES_FORMAT"], 儲存: ["BOOK_NAMES_FORMAT", "TRASH"], 儲存布局: ["BOOK_NAMES_FORMAT"], 編碼: ["BOOK_NAMES_FORMAT"], 亂碼: ["BOOK_NAMES_FORMAT"], 檔名模式: ["BOOK_NAMES_FORMAT"],
+    監控: ["IMPORT_BY_INOTIFY", "UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    自動匯入: ["IMPORT_BY_INOTIFY"],
+    inotify: ["IMPORT_BY_INOTIFY"],
+    監視: ["IMPORT_BY_INOTIFY"],
+    即時匯入: ["IMPORT_BY_INOTIFY"],
+    重新命名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    目錄改名: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    拼音: ["BOOK_NAMES_FORMAT"],
+    utf8: ["BOOK_NAMES_FORMAT"],
+    儲存: ["BOOK_NAMES_FORMAT", "TRASH"],
+    儲存布局: ["BOOK_NAMES_FORMAT"],
+    編碼: ["BOOK_NAMES_FORMAT"],
+    亂碼: ["BOOK_NAMES_FORMAT"],
+    檔名模式: ["BOOK_NAMES_FORMAT"],
     // 推送與郵件 · 郵件服務
-    smtp: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption"], 郵件伺服器: ["smtp_server"], 帳號: ["smtp_username"], 使用者名稱: ["smtp_username"], 寄件: ["smtp_server", "smtp_username"],
-    授權碼: ["smtp_password"], 郵件密碼: ["smtp_password"], 加密: ["smtp_encryption"], ssl: ["smtp_encryption", "SSL"], tls: ["smtp_encryption"], 連接埠: ["smtp_server", "smtp_encryption"], 埠: ["smtp_encryption"],
-    郵件: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT", "RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
-    信箱: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "SEND_MAIL_FOR_NEW_BOOKS"],
-    推送: ["DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "ALLOW_GUEST_PUSH", "NEW_USER_PERMISSION_PUSH", "smtp_server"],
-    kindle: ["DEVICES", "push_title", "smtp_server"], 郵件主旨: ["push_title"], 郵件內文: ["push_content"],
-    提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 郵件提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 通知信: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"], 發送: ["SEND_MAIL_FOR_NEW_BOOKS", "smtp_server"], 寄送: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    smtp: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption"],
+    郵件伺服器: ["smtp_server"],
+    帳號: ["smtp_username"],
+    使用者名稱: ["smtp_username"],
+    寄件: ["smtp_server", "smtp_username"],
+    授權碼: ["smtp_password"],
+    郵件密碼: ["smtp_password"],
+    加密: ["smtp_encryption"],
+    ssl: ["smtp_encryption", "SSL"],
+    tls: ["smtp_encryption"],
+    連接埠: ["smtp_server", "smtp_encryption"],
+    埠: ["smtp_encryption"],
+    郵件: [
+      "smtp_server",
+      "smtp_username",
+      "smtp_password",
+      "smtp_encryption",
+      "push_title",
+      "push_content",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+      "SIGNUP_MAIL_TITLE",
+      "SIGNUP_MAIL_CONTENT",
+      "RESET_MAIL_TITLE",
+      "RESET_MAIL_CONTENT",
+    ],
+    信箱: [
+      "smtp_server",
+      "smtp_username",
+      "smtp_password",
+      "smtp_encryption",
+      "push_title",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+    ],
+    推送: [
+      "DEVICES",
+      "push_title",
+      "push_content",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+      "ALLOW_GUEST_PUSH",
+      "NEW_USER_PERMISSION_PUSH",
+      "smtp_server",
+    ],
+    kindle: ["DEVICES", "push_title", "smtp_server"],
+    郵件主旨: ["push_title"],
+    郵件內文: ["push_content"],
+    提醒: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    郵件提醒: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    通知信: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"],
+    發送: ["SEND_MAIL_FOR_NEW_BOOKS", "smtp_server"],
+    寄送: ["SEND_MAIL_FOR_NEW_BOOKS"],
     // 推送與郵件 · 推送裝置
-    裝置: ["DEVICES"], 設備: ["DEVICES"], 推送裝置: ["DEVICES"], 推送設備: ["DEVICES"], 閱讀裝置: ["DEVICES"], 裝置管理: ["DEVICES"], 绑定裝置: ["DEVICES"],
-    文石: ["DEVICES"], 掌閱: ["DEVICES"], 漢王: ["DEVICES"], 當當: ["DEVICES"], koreader: ["DEVICES"], duokan: ["DEVICES"], ireader: ["DEVICES"], boox: ["DEVICES"], purelibro: ["DEVICES"], ftp: ["DEVICES"],
+    裝置: ["DEVICES"],
+    設備: ["DEVICES"],
+    推送裝置: ["DEVICES"],
+    推送設備: ["DEVICES"],
+    閱讀裝置: ["DEVICES"],
+    裝置管理: ["DEVICES"],
+    绑定裝置: ["DEVICES"],
+    文石: ["DEVICES"],
+    掌閱: ["DEVICES"],
+    漢王: ["DEVICES"],
+    當當: ["DEVICES"],
+    koreader: ["DEVICES"],
+    duokan: ["DEVICES"],
+    ireader: ["DEVICES"],
+    boox: ["DEVICES"],
+    purelibro: ["DEVICES"],
+    ftp: ["DEVICES"],
     // 外部服務 · 資訊來源
-    資訊: ["auto_fill_meta"], 擷取: ["auto_fill_meta", "META_SELECTED_SOURCES"], 網路擷取: ["auto_fill_meta"],
-    頻率: ["auto_fill_qpm"], 每分鐘: ["auto_fill_qpm"], 填充頻率: ["auto_fill_qpm"], 擷取頻率: ["auto_fill_qpm"],
-    豆瓣: ["auto_fill_meta", "META_SELECTED_SOURCES", "douban_baseurl", "douban_apikey", "douban_max_count", "douban_v2_max_per_hour"], 書源: ["META_SELECTED_SOURCES", "auto_fill_meta"], 來源: ["META_SELECTED_SOURCES"], 選擇來源: ["META_SELECTED_SOURCES"],
-    每小時: ["douban_v2_max_per_hour"], 每小時上限: ["douban_v2_max_per_hour"], 豆瓣頻率: ["douban_v2_max_per_hour"],
-    鏡像: ["douban_baseurl"], api: ["AI_API_URL", "AI_DEEPSEEK_API_KEY", "douban_apikey", "douban_baseurl"],
-    金鑰: ["douban_apikey", "AI_DEEPSEEK_API_KEY", "cookie_secret", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"],
-    數量: ["douban_max_count", "MAIN_PAGE_RANDOM_COUNT", "MAIN_PAGE_RECENT_COUNT"],
+    資訊: ["auto_fill_meta"],
+    擷取: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    網路擷取: ["auto_fill_meta"],
+    頻率: ["auto_fill_qpm"],
+    每分鐘: ["auto_fill_qpm"],
+    填充頻率: ["auto_fill_qpm"],
+    擷取頻率: ["auto_fill_qpm"],
+    豆瓣: [
+      "auto_fill_meta",
+      "META_SELECTED_SOURCES",
+      "douban_baseurl",
+      "douban_apikey",
+      "douban_max_count",
+      "douban_v2_max_per_hour",
+    ],
+    書源: ["META_SELECTED_SOURCES", "auto_fill_meta"],
+    來源: ["META_SELECTED_SOURCES"],
+    選擇來源: ["META_SELECTED_SOURCES"],
+    每小時: ["douban_v2_max_per_hour"],
+    每小時上限: ["douban_v2_max_per_hour"],
+    豆瓣頻率: ["douban_v2_max_per_hour"],
+    鏡像: ["douban_baseurl"],
+    api: [
+      "AI_API_URL",
+      "AI_DEEPSEEK_API_KEY",
+      "douban_apikey",
+      "douban_baseurl",
+    ],
+    金鑰: [
+      "douban_apikey",
+      "AI_DEEPSEEK_API_KEY",
+      "cookie_secret",
+      "AI_MCP_TOKEN",
+      "BOOKBARN_TOKEN",
+    ],
+    數量: [
+      "douban_max_count",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "MAIN_PAGE_RECENT_COUNT",
+    ],
     // 外部服務 · 書棧 / AI
-    書棧: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"], barn: ["ENABLE_BOOKBARN"], token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"], 權杖: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"], 授權: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
-    ai: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_API_URL", "AI_MODEL", "AI_MCP_TOKEN", "AI_ALLOW_SET_CATEGORY", "AI_FILL_PROMPT"],
-    人工智慧: ["AI_ENABLED"], 助手: ["AI_ENABLED"], deepseek: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_MODEL"],
-    模型: ["AI_MODEL"], 介面: ["AI_API_URL"], url: ["AI_API_URL", "douban_baseurl"], 鏈接: ["AI_API_URL", "douban_baseurl", "static_host", "FRIENDS"],
-    提示詞: ["AI_FILL_PROMPT"], 元資訊: ["AI_FILL_PROMPT"],
-    mcp: ["AI_MCP_TOKEN"], 自動分類: ["AI_ALLOW_SET_CATEGORY"], 產生分類: ["AI_ALLOW_SET_CATEGORY"],
+    書棧: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"],
+    barn: ["ENABLE_BOOKBARN"],
+    token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    權杖: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    授權: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    索引: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    分詞: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    書籍探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    關鍵詞: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    目錄: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    ai: [
+      "AI_ENABLED",
+      "AI_DEEPSEEK_API_KEY",
+      "AI_API_URL",
+      "AI_MODEL",
+      "AI_MCP_TOKEN",
+      "AI_ALLOW_SET_CATEGORY",
+      "AI_FILL_PROMPT",
+    ],
+    人工智慧: ["AI_ENABLED"],
+    助手: ["AI_ENABLED"],
+    deepseek: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_MODEL"],
+    模型: ["AI_MODEL"],
+    介面: ["AI_API_URL"],
+    url: ["AI_API_URL", "douban_baseurl"],
+    鏈接: ["AI_API_URL", "douban_baseurl", "static_host", "FRIENDS"],
+    提示詞: ["AI_FILL_PROMPT"],
+    元資訊: ["AI_FILL_PROMPT"],
+    mcp: ["AI_MCP_TOKEN"],
+    自動分類: ["AI_ALLOW_SET_CATEGORY"],
+    產生分類: ["AI_ALLOW_SET_CATEGORY"],
     // 服務與協議
-    webdav: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"], 掛載: ["ENABLE_WEBDAV_SERVICE"], 可寫: ["WEBDAV_SYNC_FOLDER"], 可寫目錄: ["WEBDAV_SYNC_FOLDER"], 讀寫: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
-    opds: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"], 認證: ["ENABLE_OPDS_AUTH"], 目錄服務: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"], 需要密碼: ["ENABLE_OPDS_AUTH"],
-    訂閱: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"], 播客: ["ENABLE_PODCAST_SERVICE"], podcast: ["ENABLE_PODCAST_SERVICE"], 聽書: ["ENABLE_PODCAST_SERVICE", "ALLOW_GUEST_READ"], 有聲: ["ENABLE_AUDIO_CONVERSION_LOG", "ENABLE_AUDIO_SUBTITLE", "ENABLE_PODCAST_SERVICE"], 有聲書: ["ENABLE_PODCAST_SERVICE", "ENABLE_AUDIO_CONVERSION_LOG", "ENABLE_AUDIO_SUBTITLE"],
-    cdn: ["static_host"], 網域: ["static_host"], 加速: ["static_host", "PERFORMANCE_MODE"], 靜態: ["static_host"], 靜態資源: ["static_host"],
-    cookie: ["cookie_secret"], 安全: ["cookie_secret", "INVITE_MODE", "ENABLE_OPDS_AUTH", "SSL", "AI_MCP_TOKEN"], 隨機金鑰: ["cookie_secret"],
-    憑證: ["SSL", "static_host"], https: ["SSL", "static_host"], ssl憑證: ["SSL"],
+    webdav: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    掛載: ["ENABLE_WEBDAV_SERVICE"],
+    可寫: ["WEBDAV_SYNC_FOLDER"],
+    可寫目錄: ["WEBDAV_SYNC_FOLDER"],
+    讀寫: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    opds: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
+    認證: ["ENABLE_OPDS_AUTH"],
+    目錄服務: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
+    需要密碼: ["ENABLE_OPDS_AUTH"],
+    訂閱: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"],
+    播客: ["ENABLE_PODCAST_SERVICE"],
+    podcast: ["ENABLE_PODCAST_SERVICE"],
+    聽書: ["ENABLE_PODCAST_SERVICE", "ALLOW_GUEST_READ"],
+    有聲: [
+      "ENABLE_AUDIO_CONVERSION_LOG",
+      "ENABLE_AUDIO_SUBTITLE",
+      "ENABLE_PODCAST_SERVICE",
+    ],
+    有聲書: [
+      "ENABLE_PODCAST_SERVICE",
+      "ENABLE_AUDIO_CONVERSION_LOG",
+      "ENABLE_AUDIO_SUBTITLE",
+    ],
+    cdn: ["static_host"],
+    網域: ["static_host"],
+    加速: ["static_host", "PERFORMANCE_MODE"],
+    靜態: ["static_host"],
+    靜態資源: ["static_host"],
+    cookie: ["cookie_secret"],
+    安全: [
+      "cookie_secret",
+      "INVITE_MODE",
+      "ENABLE_OPDS_AUTH",
+      "SSL",
+      "AI_MCP_TOKEN",
+    ],
+    隨機金鑰: ["cookie_secret"],
+    憑證: ["SSL", "static_host"],
+    https: ["SSL", "static_host"],
+    ssl憑證: ["SSL"],
     // 系統與效能 · 效能與快取
-    極速: ["PERFORMANCE_MODE"], 效能: ["PERFORMANCE_MODE", "THUMB_CACHE"], 低階: ["PERFORMANCE_MODE"], 卡: ["PERFORMANCE_MODE", "THUMB_CACHE"], 慢: ["PERFORMANCE_MODE", "THUMB_CACHE"], 速度: ["PERFORMANCE_MODE"], 卡頓: ["PERFORMANCE_MODE", "THUMB_CACHE"],
-    快取: ["THUMB_CACHE", "CACHE_MAX_MB"], 縮圖: ["THUMB_CACHE"], 容量: ["CACHE_MAX_MB"], mb: ["CACHE_MAX_MB"], 快取清理: ["TRASH", "THUMB_CACHE"],
-    記憶體: ["LITE_GROUP_RESOURCES"], cpu: ["LITE_GROUP_RESOURCES", "PERFORMANCE_MODE"], 資源: ["LITE_GROUP_RESOURCES"], 省資源: ["LITE_GROUP_RESOURCES"],
-    精簡: ["LITE_GROUP_RECOMMEND", "LITE_GROUP_FILES", "LITE_GROUP_BACKGROUND"], 背景: ["LITE_GROUP_BACKGROUND"], 背景工作: ["LITE_GROUP_BACKGROUND"],
-    搜尋加速: ["LITE_GROUP_LISTING"], 清單加速: ["LITE_GROUP_LISTING"], 圖片處理: ["LITE_GROUP_FILES"],
+    極速: ["PERFORMANCE_MODE"],
+    效能: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    低階: ["PERFORMANCE_MODE"],
+    卡: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    慢: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    速度: ["PERFORMANCE_MODE"],
+    卡頓: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    快取: ["THUMB_CACHE", "CACHE_MAX_MB"],
+    縮圖: ["THUMB_CACHE"],
+    容量: ["CACHE_MAX_MB"],
+    mb: ["CACHE_MAX_MB"],
+    快取清理: ["TRASH", "THUMB_CACHE"],
+    記憶體: ["LITE_GROUP_RESOURCES"],
+    cpu: ["LITE_GROUP_RESOURCES", "PERFORMANCE_MODE"],
+    資源: ["LITE_GROUP_RESOURCES"],
+    省資源: ["LITE_GROUP_RESOURCES"],
+    精簡: ["LITE_GROUP_RECOMMEND", "LITE_GROUP_FILES", "LITE_GROUP_BACKGROUND"],
+    背景: ["LITE_GROUP_BACKGROUND"],
+    背景工作: ["LITE_GROUP_BACKGROUND"],
+    搜尋加速: ["LITE_GROUP_LISTING"],
+    清單加速: ["LITE_GROUP_LISTING"],
+    圖片處理: ["LITE_GROUP_FILES"],
     // 系統與效能 · 日誌與除錯
-    日誌: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"], 除錯: ["LOG_LEVEL_DEBUG"], 偵錯: ["LOG_LEVEL_DEBUG"], debug: ["LOG_LEVEL_DEBUG"], 轉換日誌: ["ENABLE_AUDIO_CONVERSION_LOG"],
-    字幕: ["ENABLE_AUDIO_SUBTITLE"], srt: ["ENABLE_AUDIO_SUBTITLE"],
-    重新啟動: ["autoreload"], 重啟: ["autoreload"], 生效: ["autoreload"], 逾時: ["convert_timeout"], 超時: ["convert_timeout"], 時間: ["convert_timeout"],
+    日誌: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"],
+    除錯: ["LOG_LEVEL_DEBUG"],
+    偵錯: ["LOG_LEVEL_DEBUG"],
+    debug: ["LOG_LEVEL_DEBUG"],
+    轉換日誌: ["ENABLE_AUDIO_CONVERSION_LOG"],
+    字幕: ["ENABLE_AUDIO_SUBTITLE"],
+    srt: ["ENABLE_AUDIO_SUBTITLE"],
+    重新啟動: ["autoreload"],
+    重啟: ["autoreload"],
+    生效: ["autoreload"],
+    逾時: ["convert_timeout"],
+    超時: ["convert_timeout"],
+    時間: ["convert_timeout"],
     // 系統與效能 · 更新與工具箱
-    更新: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], 版本: ["AUTO_CHECKING_NEW_VERSION"], 升級: ["AUTO_CHECKING_NEW_VERSION"], 檢查: ["AUTO_CHECKING_NEW_VERSION"], 檢查更新: ["AUTO_CHECKING_NEW_VERSION"],
-    工具箱: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], 開發者: ["ENABLE_TOOLBOX_DEV_MODE"], 商店: ["ENABLE_TOOLBOX_STORE"], 外掛: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
-    外掛商店: ["ENABLE_TOOLBOX_STORE"], 上傳zip: ["ENABLE_TOOLBOX_DEV_MODE"],
+    更新: ["AUTO_CHECKING_NEW_VERSION"],
+    版本: ["AUTO_CHECKING_NEW_VERSION"],
+    升級: ["AUTO_CHECKING_NEW_VERSION"],
+    檢查: ["AUTO_CHECKING_NEW_VERSION"],
+    檢查更新: ["AUTO_CHECKING_NEW_VERSION"],
+    工具箱: ["ENABLE_TOOLBOX_DEV_MODE"],
+    開發者: ["ENABLE_TOOLBOX_DEV_MODE"],
+    外掛: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    上傳zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // 系統與效能 · 檔案清理
-    回收筒: ["TRASH"], 回收桶: ["TRASH"], 垃圾桶: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁碟: ["TRASH"], 硬碟: ["TRASH"], 空間: ["TRASH", "CACHE_MAX_MB"], 刪除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
+    回收筒: ["TRASH"],
+    回收桶: ["TRASH"],
+    垃圾桶: ["TRASH"],
+    清理: ["TRASH", "REMOVE_IMPORTED_FILE"],
+    磁碟: ["TRASH"],
+    硬碟: ["TRASH"],
+    空間: ["TRASH", "CACHE_MAX_MB"],
+    刪除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
   en: {
     // Site & Appearance · site identity
-    "site name": ["site_title"], "site title": ["site_title"], "website name": ["site_title"], name: ["site_title", "DEVICES"], title: ["site_title", "push_title"], subject: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"],
-    icon: ["site_icon"], favicon: ["site_icon"], logo: ["site_icon"], brand: ["site_icon"],
-    "default url": ["SITE_URL"], "site url": ["SITE_URL"], "share link": ["SITE_URL", "ENABLE_SHARE_LINK"], "share url": ["SITE_URL"], "external url": ["SITE_URL"], "public url": ["SITE_URL"], "base url": ["SITE_URL"], qrcode: ["SITE_URL"], "qr code": ["SITE_URL"], lan: ["SITE_URL"],
-    header: ["HEADER"], announcement: ["HEADER"], notice: ["HEADER"], "site header": ["HEADER"],
-    footer: ["FOOTER"], copyright: ["FOOTER"], watermark: ["FOOTER_WATERMARK"],
-    language: ["site_language", "DEFAULT_LANGUAGE"], languages: ["site_language"], locale: ["site_language"], i18n: ["site_language"], multilingual: ["site_language"], english: ["site_language"], chinese: ["site_language"], traditional: ["site_language"], simplified: ["site_language"], "default language": ["DEFAULT_LANGUAGE"],
-    timezone: ["site_timezone"], "time zone": ["site_timezone"], tz: ["site_timezone"], utc: ["site_timezone"], gmt: ["site_timezone"], offset: ["site_timezone"], "day boundary": ["site_timezone"], streak: ["site_timezone", "HOMEPAGE_CONFIG"],
-    homepage: ["INDEX_PAGE_TYPE", "MAIN_PAGE_RANDOM_COUNT", "MAIN_PAGE_RECENT_COUNT", "HOMEPAGE_CONFIG"], "index page": ["INDEX_PAGE_TYPE"], "page type": ["INDEX_PAGE_TYPE"], landing: ["INDEX_PAGE_TYPE"],
-    "homepage cards": ["HOMEPAGE_CONFIG"], "custom cards": ["HOMEPAGE_CONFIG"], "home cards": ["HOMEPAGE_CONFIG"], "author card": ["HOMEPAGE_CONFIG"], "tag card": ["HOMEPAGE_CONFIG"], "series card": ["HOMEPAGE_CONFIG"], "language card": ["HOMEPAGE_CONFIG"], "rating card": ["HOMEPAGE_CONFIG"],
-    links: ["FRIENDS", "HIDE_PROJECT_LINKS", "douban_baseurl", "AI_API_URL", "static_host"], link: ["FRIENDS", "HIDE_PROJECT_LINKS", "douban_baseurl", "AI_API_URL", "static_host", "SITE_URL"], "friend links": ["FRIENDS"], friends: ["FRIENDS"], "project links": ["HIDE_PROJECT_LINKS"], "hide links": ["HIDE_PROJECT_LINKS"],
-    url: ["AI_API_URL", "douban_baseurl", "static_host", "SITE_URL"], address: ["douban_baseurl", "AI_API_URL", "static_host", "smtp_server", "SITE_URL"], endpoint: ["AI_API_URL", "douban_baseurl"],
+    "site name": ["site_title"],
+    "site title": ["site_title"],
+    "website name": ["site_title"],
+    name: ["site_title", "DEVICES"],
+    title: ["site_title", "push_title"],
+    subject: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"],
+    icon: ["site_icon"],
+    favicon: ["site_icon"],
+    logo: ["site_icon"],
+    brand: ["site_icon"],
+    theme: ["site_theme"],
+    "page theme": ["site_theme"],
+    "default theme": ["site_theme"],
+    "color scheme": ["site_theme"],
+    "colour scheme": ["site_theme"],
+    dark: ["site_theme"],
+    light: ["site_theme"],
+    "dark mode": ["site_theme"],
+    "light mode": ["site_theme"],
+    appearance: ["site_theme"],
+    "default url": ["SITE_URL"],
+    "site url": ["SITE_URL"],
+    "share link": ["SITE_URL", "ENABLE_SHARE_LINK"],
+    "share url": ["SITE_URL"],
+    "external url": ["SITE_URL"],
+    "public url": ["SITE_URL"],
+    "base url": ["SITE_URL"],
+    qrcode: ["SITE_URL"],
+    "qr code": ["SITE_URL"],
+    lan: ["SITE_URL"],
+    header: ["HEADER"],
+    announcement: ["HEADER"],
+    notice: ["HEADER"],
+    "site header": ["HEADER"],
+    footer: ["FOOTER"],
+    copyright: ["FOOTER"],
+    watermark: ["FOOTER_WATERMARK"],
+    language: ["site_language", "DEFAULT_LANGUAGE"],
+    languages: ["site_language"],
+    locale: ["site_language"],
+    i18n: ["site_language"],
+    multilingual: ["site_language"],
+    english: ["site_language"],
+    chinese: ["site_language"],
+    traditional: ["site_language"],
+    simplified: ["site_language"],
+    "default language": ["DEFAULT_LANGUAGE"],
+    timezone: ["site_timezone"],
+    "time zone": ["site_timezone"],
+    tz: ["site_timezone"],
+    utc: ["site_timezone"],
+    gmt: ["site_timezone"],
+    offset: ["site_timezone"],
+    "day boundary": ["site_timezone"],
+    streak: ["site_timezone", "HOMEPAGE_CONFIG"],
+    homepage: [
+      "INDEX_PAGE_TYPE",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "MAIN_PAGE_RECENT_COUNT",
+      "HOMEPAGE_CONFIG",
+    ],
+    "index page": ["INDEX_PAGE_TYPE"],
+    "page type": ["INDEX_PAGE_TYPE"],
+    landing: ["INDEX_PAGE_TYPE"],
+    "homepage cards": ["HOMEPAGE_CONFIG"],
+    "custom cards": ["HOMEPAGE_CONFIG"],
+    "home cards": ["HOMEPAGE_CONFIG"],
+    "author card": ["HOMEPAGE_CONFIG"],
+    "tag card": ["HOMEPAGE_CONFIG"],
+    "series card": ["HOMEPAGE_CONFIG"],
+    "language card": ["HOMEPAGE_CONFIG"],
+    "rating card": ["HOMEPAGE_CONFIG"],
+    links: [
+      "FRIENDS",
+      "HIDE_PROJECT_LINKS",
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+    ],
+    link: [
+      "FRIENDS",
+      "HIDE_PROJECT_LINKS",
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+      "SITE_URL",
+    ],
+    "friend links": ["FRIENDS"],
+    friends: ["FRIENDS"],
+    "project links": ["HIDE_PROJECT_LINKS"],
+    "hide links": ["HIDE_PROJECT_LINKS"],
+    url: ["AI_API_URL", "douban_baseurl", "static_host", "SITE_URL"],
+    address: [
+      "douban_baseurl",
+      "AI_API_URL",
+      "static_host",
+      "smtp_server",
+      "SITE_URL",
+    ],
+    endpoint: ["AI_API_URL", "douban_baseurl"],
     // Site & Appearance · home & listing
-    random: ["MAIN_PAGE_RANDOM_COUNT"], shuffle: ["MAIN_PAGE_RANDOM_COUNT"],
-    recommend: ["RECOMMEND_ENABLE", "RECOMMEND_USE_CROWD", "ENABLE_BOOK_RECOMMEND_TO_OTHERS", "MAIN_PAGE_RANDOM_COUNT", "HOMEPAGE_CONFIG"], recommendation: ["RECOMMEND_ENABLE"], recommendations: ["RECOMMEND_ENABLE"], smart: ["RECOMMEND_ENABLE"], recommender: ["RECOMMEND_ENABLE"],
-    crowd: ["RECOMMEND_USE_CROWD"], collaborative: ["RECOMMEND_USE_CROWD"], "other users": ["RECOMMEND_USE_CROWD"], community: ["ENABLE_USER_MEMOS"],
-    recent: ["MAIN_PAGE_RECENT_COUNT"], latest: ["MAIN_PAGE_RECENT_COUNT"], newest: ["MAIN_PAGE_RECENT_COUNT"], "new books": ["MAIN_PAGE_RECENT_COUNT", "SEND_MAIL_FOR_NEW_BOOKS"],
-    pagination: ["DEFAULT_PAGE_SIZE"], "page size": ["DEFAULT_PAGE_SIZE"], "per page": ["DEFAULT_PAGE_SIZE"], "items per page": ["DEFAULT_PAGE_SIZE"],
-    sidebar: ["SIDEBAR_ITEMS"], menu: ["SIDEBAR_ITEMS"], navigation: ["SIDEBAR_ITEMS"], nav: ["SIDEBAR_ITEMS", "BOOK_NAV"],
-    "homepage display": ["HOMEPAGE_CONFIG"], widgets: ["HOMEPAGE_CONFIG"],
-    stats: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"], statistics: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"], "reading stats": ["HOMEPAGE_CONFIG"], banner: ["HOMEPAGE_CONFIG"],
-    "currently reading": ["HOMEPAGE_CONFIG"], "reading now": ["HOMEPAGE_CONFIG"], "in progress": ["HOMEPAGE_CONFIG"],
-    booklist: ["HOMEPAGE_CONFIG", "BOOK_NAV"], "book list": ["HOMEPAGE_CONFIG", "BOOK_NAV"], collections: ["HOMEPAGE_CONFIG"], featured: ["HOMEPAGE_CONFIG"],
+    random: ["MAIN_PAGE_RANDOM_COUNT"],
+    shuffle: ["MAIN_PAGE_RANDOM_COUNT"],
+    recommend: [
+      "RECOMMEND_ENABLE",
+      "RECOMMEND_USE_CROWD",
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "HOMEPAGE_CONFIG",
+    ],
+    recommendation: ["RECOMMEND_ENABLE"],
+    recommendations: ["RECOMMEND_ENABLE"],
+    smart: ["RECOMMEND_ENABLE"],
+    recommender: ["RECOMMEND_ENABLE"],
+    crowd: ["RECOMMEND_USE_CROWD"],
+    collaborative: ["RECOMMEND_USE_CROWD"],
+    "other users": ["RECOMMEND_USE_CROWD"],
+    community: ["ENABLE_USER_MEMOS"],
+    recent: ["MAIN_PAGE_RECENT_COUNT"],
+    latest: ["MAIN_PAGE_RECENT_COUNT"],
+    newest: ["MAIN_PAGE_RECENT_COUNT"],
+    "new books": ["MAIN_PAGE_RECENT_COUNT", "SEND_MAIL_FOR_NEW_BOOKS"],
+    pagination: ["DEFAULT_PAGE_SIZE"],
+    "page size": ["DEFAULT_PAGE_SIZE"],
+    "per page": ["DEFAULT_PAGE_SIZE"],
+    "items per page": ["DEFAULT_PAGE_SIZE"],
+    sidebar: ["SIDEBAR_ITEMS"],
+    menu: ["SIDEBAR_ITEMS"],
+    navigation: ["SIDEBAR_ITEMS"],
+    nav: ["SIDEBAR_ITEMS", "BOOK_NAV"],
+    "homepage display": ["HOMEPAGE_CONFIG"],
+    widgets: ["HOMEPAGE_CONFIG"],
+    stats: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    statistics: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    "reading stats": ["HOMEPAGE_CONFIG"],
+    banner: ["HOMEPAGE_CONFIG"],
+    "currently reading": ["HOMEPAGE_CONFIG"],
+    "reading now": ["HOMEPAGE_CONFIG"],
+    "in progress": ["HOMEPAGE_CONFIG"],
+    booklist: ["HOMEPAGE_CONFIG", "BOOK_NAV"],
+    "book list": ["HOMEPAGE_CONFIG", "BOOK_NAV"],
+    collections: ["HOMEPAGE_CONFIG"],
+    featured: ["HOMEPAGE_CONFIG"],
     // People look for this switch with words like "motion" / "animation" (turning it off
     // stops entrance animations, cover fade-ins and the booklist cover auto-scroll),
     // while the label only says "Homepage animations"
-    motion: ["ENABLE_HOME_MOTION"], "reduced motion": ["ENABLE_HOME_MOTION"], animation: ["ENABLE_HOME_MOTION"], animations: ["ENABLE_HOME_MOTION"], animate: ["ENABLE_HOME_MOTION"],
-    marquee: ["ENABLE_HOME_MOTION"], carousel: ["ENABLE_HOME_MOTION"], autoscroll: ["ENABLE_HOME_MOTION"], "auto scroll": ["ENABLE_HOME_MOTION"], "cover scroll": ["ENABLE_HOME_MOTION"], "entrance animation": ["ENABLE_HOME_MOTION"], "fade in": ["ENABLE_HOME_MOTION"],
-    "recommend to others": ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"], "share books": ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"], "memo": ["ENABLE_USER_MEMOS"],
-    physical: ["ENABLE_PHYSICAL_BOOKS", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"], hardcopy: ["ENABLE_PHYSICAL_BOOKS"], print: ["ENABLE_PHYSICAL_BOOKS"], printed: ["ENABLE_PHYSICAL_BOOKS"], "paper books": ["ENABLE_PHYSICAL_BOOKS"], shelf: ["ENABLE_PHYSICAL_BOOKS"], bookshelf: ["ENABLE_PHYSICAL_BOOKS"],
-    convert: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT", "ENABLE_TXT_TO_TXTZ_PLUGIN"], conversion: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    motion: ["ENABLE_HOME_MOTION"],
+    "reduced motion": ["ENABLE_HOME_MOTION"],
+    animation: ["ENABLE_HOME_MOTION"],
+    animations: ["ENABLE_HOME_MOTION"],
+    animate: ["ENABLE_HOME_MOTION"],
+    marquee: ["ENABLE_HOME_MOTION"],
+    carousel: ["ENABLE_HOME_MOTION"],
+    autoscroll: ["ENABLE_HOME_MOTION"],
+    "auto scroll": ["ENABLE_HOME_MOTION"],
+    "cover scroll": ["ENABLE_HOME_MOTION"],
+    "entrance animation": ["ENABLE_HOME_MOTION"],
+    "fade in": ["ENABLE_HOME_MOTION"],
+    "recommend to others": [
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+      "HOMEPAGE_CONFIG",
+    ],
+    "share books": ["ENABLE_BOOK_RECOMMEND_TO_OTHERS", "HOMEPAGE_CONFIG"],
+    memo: ["ENABLE_USER_MEMOS"],
+    physical: ["ENABLE_PHYSICAL_BOOKS", "ENABLE_BOOKS_TYPE_CONVERT_DIRECT"],
+    hardcopy: ["ENABLE_PHYSICAL_BOOKS"],
+    print: ["ENABLE_PHYSICAL_BOOKS"],
+    printed: ["ENABLE_PHYSICAL_BOOKS"],
+    "paper books": ["ENABLE_PHYSICAL_BOOKS"],
+    shelf: ["ENABLE_PHYSICAL_BOOKS"],
+    bookshelf: ["ENABLE_PHYSICAL_BOOKS"],
+    convert: ["ENABLE_BOOKS_TYPE_CONVERT_DIRECT", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    conversion: [
+      "ENABLE_BOOKS_TYPE_CONVERT_DIRECT",
+      "ENABLE_TXT_TO_TXTZ_PLUGIN",
+    ],
     // Site & Appearance · categories
-    category: ["BOOK_NAV", "IMPORT_CATEGORY_WITH_FOLDER", "AI_ALLOW_SET_CATEGORY"], categories: ["BOOK_NAV", "IMPORT_CATEGORY_WITH_FOLDER"], categorize: ["AI_ALLOW_SET_CATEGORY"], tag: ["BOOK_NAV"], tags: ["BOOK_NAV"],
+    category: [
+      "BOOK_NAV",
+      "IMPORT_CATEGORY_WITH_FOLDER",
+      "AI_ALLOW_SET_CATEGORY",
+    ],
+    categories: ["BOOK_NAV", "IMPORT_CATEGORY_WITH_FOLDER"],
+    categorize: ["AI_ALLOW_SET_CATEGORY"],
+    tag: ["BOOK_NAV"],
+    tags: ["BOOK_NAV"],
     // Reading & Content · reader & sync
-    reader: ["EPUB_VIEWER", "PDF_READER", "DEVICES"], epub: ["EPUB_VIEWER"], epubjs: ["EPUB_VIEWER"], myreader: ["EPUB_VIEWER", "PDF_READER", "ENABLE_DATA_SYNC"], viewer: ["EPUB_VIEWER", "PDF_READER"], engine: ["EPUB_VIEWER"],
-    sync: ["ENABLE_DATA_SYNC", "ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"], progress: ["ENABLE_DATA_SYNC"], "data sync": ["ENABLE_DATA_SYNC"], "cross device": ["ENABLE_DATA_SYNC", "DEVICES"],
-    cover: ["USE_DYNAMIC_COVER", "ENABLE_STAMP_FEATURE", "THUMB_CACHE"], "dynamic cover": ["USE_DYNAMIC_COVER"], "book cover": ["USE_DYNAMIC_COVER"],
-    author: ["ENABLE_AUTHOR_INFO"], bio: ["ENABLE_AUTHOR_INFO"], biography: ["ENABLE_AUTHOR_INFO"], avatar: ["ENABLE_AUTHOR_INFO"],
-    privacy: ["ALLOW_USER_DISABLE_STATISTIC"], "opt out": ["ALLOW_USER_DISABLE_STATISTIC"], telemetry: ["ALLOW_USER_DISABLE_STATISTIC"], tracking: ["ALLOW_USER_DISABLE_STATISTIC"],
-    notes: ["ENABLE_SHARED_NOTES"], highlight: ["ENABLE_SHARED_NOTES"], highlights: ["ENABLE_SHARED_NOTES"], annotation: ["ENABLE_SHARED_NOTES"], annotations: ["ENABLE_SHARED_NOTES"], underline: ["ENABLE_SHARED_NOTES"],
+    reader: ["EPUB_VIEWER", "PDF_READER", "DEVICES"],
+    epub: ["EPUB_VIEWER"],
+    epubjs: ["EPUB_VIEWER"],
+    myreader: ["EPUB_VIEWER", "PDF_READER", "ENABLE_DATA_SYNC"],
+    viewer: ["EPUB_VIEWER", "PDF_READER"],
+    engine: ["EPUB_VIEWER"],
+    sync: ["ENABLE_DATA_SYNC", "ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    progress: ["ENABLE_DATA_SYNC"],
+    "data sync": ["ENABLE_DATA_SYNC"],
+    "cross device": ["ENABLE_DATA_SYNC", "DEVICES"],
+    cover: ["USE_DYNAMIC_COVER", "ENABLE_STAMP_FEATURE", "THUMB_CACHE"],
+    "dynamic cover": ["USE_DYNAMIC_COVER"],
+    "book cover": ["USE_DYNAMIC_COVER"],
+    author: ["ENABLE_AUTHOR_INFO"],
+    bio: ["ENABLE_AUTHOR_INFO"],
+    biography: ["ENABLE_AUTHOR_INFO"],
+    avatar: ["ENABLE_AUTHOR_INFO"],
+    privacy: ["ALLOW_USER_DISABLE_STATISTIC"],
+    "opt out": ["ALLOW_USER_DISABLE_STATISTIC"],
+    telemetry: ["ALLOW_USER_DISABLE_STATISTIC"],
+    tracking: ["ALLOW_USER_DISABLE_STATISTIC"],
+    notes: ["ENABLE_SHARED_NOTES"],
+    highlight: ["ENABLE_SHARED_NOTES"],
+    highlights: ["ENABLE_SHARED_NOTES"],
+    annotation: ["ENABLE_SHARED_NOTES"],
+    annotations: ["ENABLE_SHARED_NOTES"],
+    underline: ["ENABLE_SHARED_NOTES"],
     // Reading & Content · dictionaries
-    dictionary: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"], dictionaries: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"], dict: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"],
-    translate: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"], translation: ["READER_MYDICTS", "READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"], vocabulary: ["READER_MYDICTS"], "word lookup": ["READER_MYDICTS"], lookup: ["READER_MYDICTS"],
-    encyclopedia: ["READER_DICT_BAIKE_ENABLED"], baike: ["READER_DICT_BAIKE_ENABLED"], baidu: ["READER_DICT_BAIKE_ENABLED"], wiki: ["READER_DICT_BAIKE_ENABLED"],
+    dictionary: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    dictionaries: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    dict: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    translate: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    translation: [
+      "READER_MYDICTS",
+      "READER_DICT_MYBOOKS_ENABLED",
+      "READER_DICT_BAIKE_ENABLED",
+    ],
+    vocabulary: ["READER_MYDICTS"],
+    "word lookup": ["READER_MYDICTS"],
+    lookup: ["READER_MYDICTS"],
+    encyclopedia: ["READER_DICT_BAIKE_ENABLED"],
+    baike: ["READER_DICT_BAIKE_ENABLED"],
+    baidu: ["READER_DICT_BAIKE_ENABLED"],
+    wiki: ["READER_DICT_BAIKE_ENABLED"],
     // Reading & Content · reviews
-    review: ["ENABLE_BOOK_REVIEW", "REVIEW_REQUIRES_APPROVAL", "ENABLE_BOOK_RECOMMEND_TO_OTHERS"], reviews: ["ENABLE_BOOK_REVIEW", "REVIEW_REQUIRES_APPROVAL"], rating: ["ENABLE_BOOK_REVIEW"], rate: ["ENABLE_BOOK_REVIEW"], comment: ["ENABLE_BOOK_REVIEW"], comments: ["ENABLE_BOOK_REVIEW"], stars: ["ENABLE_BOOK_REVIEW"],
-    approve: ["REVIEW_REQUIRES_APPROVAL", "ENABLE_AUTO_NEW_USER_APPROVAL"], moderate: ["REVIEW_REQUIRES_APPROVAL"], moderation: ["REVIEW_REQUIRES_APPROVAL"],
+    review: [
+      "ENABLE_BOOK_REVIEW",
+      "REVIEW_REQUIRES_APPROVAL",
+      "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+    ],
+    reviews: ["ENABLE_BOOK_REVIEW", "REVIEW_REQUIRES_APPROVAL"],
+    rating: ["ENABLE_BOOK_REVIEW"],
+    rate: ["ENABLE_BOOK_REVIEW"],
+    comment: ["ENABLE_BOOK_REVIEW"],
+    comments: ["ENABLE_BOOK_REVIEW"],
+    stars: ["ENABLE_BOOK_REVIEW"],
+    approve: ["REVIEW_REQUIRES_APPROVAL", "ENABLE_AUTO_NEW_USER_APPROVAL"],
+    moderate: ["REVIEW_REQUIRES_APPROVAL"],
+    moderation: ["REVIEW_REQUIRES_APPROVAL"],
     // Reading & Content · physical books & stamp
-    folder: ["ENABLE_FOLDER_BROWSE"], folders: ["ENABLE_FOLDER_BROWSE"], directory: ["ENABLE_FOLDER_BROWSE", "scan_upload_path"], hierarchy: ["ENABLE_FOLDER_BROWSE"], "multi-level": ["ENABLE_FOLDER_BROWSE"],
-    stamp: ["ENABLE_STAMP_FEATURE"], seal: ["ENABLE_STAMP_FEATURE"],
+    folder: ["ENABLE_FOLDER_BROWSE"],
+    folders: ["ENABLE_FOLDER_BROWSE"],
+    directory: ["ENABLE_FOLDER_BROWSE", "scan_upload_path"],
+    hierarchy: ["ENABLE_FOLDER_BROWSE"],
+    "multi-level": ["ENABLE_FOLDER_BROWSE"],
+    stamp: ["ENABLE_STAMP_FEATURE"],
+    seal: ["ENABLE_STAMP_FEATURE"],
     // Users & Access · access permissions
-    guest: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"], guests: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    anonymous: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"], "not logged in": ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"], "public access": ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    "read online": ["ALLOW_GUEST_READ", "NEW_USER_PERMISSION_READ"], browse: ["ALLOW_GUEST_READ"], download: ["ALLOW_GUEST_DOWNLOAD", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "NEW_USER_PERMISSION_DOWNLOAD"], downloads: ["ALLOW_GUEST_DOWNLOAD"], upload: ["ALLOW_GUEST_UPLOAD", "MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "NEW_USER_PERMISSION_UPLOAD"], push: ["ALLOW_GUEST_PUSH", "DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "NEW_USER_PERMISSION_PUSH"],
-    share: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"], "share links": ["ENABLE_SHARE_LINK"], "public link": ["ENABLE_SHARE_LINK"], "read by link": ["ENABLE_SHARE_LINK"],
+    guest: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    guests: [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    anonymous: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
+    "not logged in": ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"],
+    "public access": [
+      "ALLOW_GUEST_READ",
+      "ALLOW_GUEST_DOWNLOAD",
+      "ALLOW_GUEST_UPLOAD",
+      "ALLOW_GUEST_PUSH",
+      "ENABLE_SHARE_LINK",
+    ],
+    "read online": ["ALLOW_GUEST_READ", "NEW_USER_PERMISSION_READ"],
+    browse: ["ALLOW_GUEST_READ"],
+    download: [
+      "ALLOW_GUEST_DOWNLOAD",
+      "ENABLE_DOWNLOAD_QUOTA",
+      "GLOBAL_DOWNLOAD_QUOTA",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+    ],
+    downloads: ["ALLOW_GUEST_DOWNLOAD"],
+    upload: [
+      "ALLOW_GUEST_UPLOAD",
+      "MAX_UPLOAD_SIZE",
+      "CHUNK_UPLOAD_SIZE",
+      "NEW_USER_PERMISSION_UPLOAD",
+    ],
+    push: [
+      "ALLOW_GUEST_PUSH",
+      "DEVICES",
+      "push_title",
+      "push_content",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+      "NEW_USER_PERMISSION_PUSH",
+    ],
+    share: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"],
+    "share links": ["ENABLE_SHARE_LINK"],
+    "public link": ["ENABLE_SHARE_LINK"],
+    "read by link": ["ENABLE_SHARE_LINK"],
     // Users & Access · registration & invitation
-    register: ["ALLOW_REGISTER", "SIGNUP_MAIL_TITLE", "ENABLE_AUTO_NEW_USER_APPROVAL"], registration: ["ALLOW_REGISTER"], signup: ["ALLOW_REGISTER"], "sign up": ["ALLOW_REGISTER"], "create account": ["ALLOW_REGISTER"],
-    invite: ["INVITE_MODE", "INVITE_CODE"], invitation: ["INVITE_MODE", "INVITE_CODE"], "invite code": ["INVITE_CODE", "INVITE_MODE"], "access code": ["INVITE_CODE", "INVITE_MODE"], "private library": ["INVITE_MODE"], "private mode": ["INVITE_MODE"], passcode: ["INVITE_MODE", "INVITE_CODE"], closed: ["INVITE_MODE"],
-    "invite message": ["INVITE_MESSAGE"], "welcome message": ["INVITE_MESSAGE"],
-    activation: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"], "activation email": ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"], "verify email": ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"], confirmation: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
-    "reset password": ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], "forgot password": ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], "password reset": ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
-    body: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"], content: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT", "INVITE_MESSAGE"],
+    register: [
+      "ALLOW_REGISTER",
+      "SIGNUP_MAIL_TITLE",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+    ],
+    registration: ["ALLOW_REGISTER"],
+    signup: ["ALLOW_REGISTER"],
+    "sign up": ["ALLOW_REGISTER"],
+    "create account": ["ALLOW_REGISTER"],
+    invite: ["INVITE_MODE", "INVITE_CODE"],
+    invitation: ["INVITE_MODE", "INVITE_CODE"],
+    "invite code": ["INVITE_CODE", "INVITE_MODE"],
+    "access code": ["INVITE_CODE", "INVITE_MODE"],
+    "private library": ["INVITE_MODE"],
+    "private mode": ["INVITE_MODE"],
+    passcode: ["INVITE_MODE", "INVITE_CODE"],
+    closed: ["INVITE_MODE"],
+    "invite message": ["INVITE_MESSAGE"],
+    "welcome message": ["INVITE_MESSAGE"],
+    activation: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    "activation email": ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    "verify email": ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    confirmation: ["SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT"],
+    "reset password": ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    "forgot password": ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    "password reset": ["RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
+    body: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"],
+    content: [
+      "push_content",
+      "RESET_MAIL_CONTENT",
+      "SIGNUP_MAIL_CONTENT",
+      "INVITE_MESSAGE",
+    ],
     // Users & Access · default permissions & quota
-    approval: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"], "auto approve": ["ENABLE_AUTO_NEW_USER_APPROVAL"],
-    "new user": ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"], "new users": ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL"],
-    permission: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], permissions: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], edit: ["NEW_USER_PERMISSION_EDIT"],
-    whitelist: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], blacklist: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], visible: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], hidden: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], restrict: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    "read range": ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], "reading range": ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    quota: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], quotas: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], "daily limit": ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], "download limit": ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
-    "guest download": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], "guest quota": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], "per ip": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    approval: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"],
+    "auto approve": ["ENABLE_AUTO_NEW_USER_APPROVAL"],
+    "new user": [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+      "DEFAULT_READ_RANGE",
+    ],
+    "new users": [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ENABLE_AUTO_NEW_USER_APPROVAL",
+    ],
+    permission: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ALLOW_READ_RANGE_SETTING",
+    ],
+    permissions: [
+      "NEW_USER_PERMISSION_LOGIN",
+      "NEW_USER_PERMISSION_READ",
+      "NEW_USER_PERMISSION_DOWNLOAD",
+      "NEW_USER_PERMISSION_UPLOAD",
+      "NEW_USER_PERMISSION_EDIT",
+      "NEW_USER_PERMISSION_DELETE",
+      "NEW_USER_PERMISSION_PUSH",
+      "ALLOW_READ_RANGE_SETTING",
+    ],
+    edit: ["NEW_USER_PERMISSION_EDIT"],
+    whitelist: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    blacklist: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    visible: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    hidden: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    restrict: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    "read range": ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    "reading range": ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
+    quota: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    quotas: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    "daily limit": ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    "download limit": ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    "guest download": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    "guest quota": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    "per ip": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
+    ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
     // Users & Access · social login
-    login: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "REQUIRE_LOGIN", "NEW_USER_PERMISSION_LOGIN"], social: ["SOCIALS"], "social login": ["SOCIALS"], oauth: ["SOCIALS"], "third party": ["SOCIALS"], sso: ["SOCIALS"], qq: ["SOCIALS"], wechat: ["SOCIALS"], weibo: ["SOCIALS"], github: ["SOCIALS"],
+    login: [
+      "SOCIALS",
+      "ALLOW_REGISTER",
+      "INVITE_MODE",
+      "REQUIRE_LOGIN",
+      "NEW_USER_PERMISSION_LOGIN",
+    ],
+    social: ["SOCIALS"],
+    "social login": ["SOCIALS"],
+    oauth: ["SOCIALS"],
+    "third party": ["SOCIALS"],
+    sso: ["SOCIALS"],
+    qq: ["SOCIALS"],
+    wechat: ["SOCIALS"],
+    weibo: ["SOCIALS"],
+    github: ["SOCIALS"],
     // Import & Storage · upload
-    "upload limit": ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"], "file size": ["MAX_UPLOAD_SIZE"], "max upload": ["MAX_UPLOAD_SIZE"], size: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"], limit: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "CACHE_MAX_MB"],
-    chunk: ["CHUNK_UPLOAD_SIZE"], chunks: ["CHUNK_UPLOAD_SIZE"], "chunked upload": ["CHUNK_UPLOAD_SIZE"], "large file": ["CHUNK_UPLOAD_SIZE"], resume: ["CHUNK_UPLOAD_SIZE"],
-    scan: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"], batch: ["scan_upload_path", "BATCH_ADD_IN_FORCE"], "scan directory": ["scan_upload_path"], "import directory": ["scan_upload_path"], "batch import": ["scan_upload_path"],
-    metadata: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"], "book info": ["auto_fill_meta", "META_SELECTED_SOURCES"], "source file": ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"], "keep source": ["KEEP_UPLOAD_SOURCE_FILE"], "temp file": ["KEEP_UPLOAD_SOURCE_FILE"], staged: ["KEEP_UPLOAD_SOURCE_FILE"],
-    "delete source": ["REMOVE_IMPORTED_FILE"], "remove original": ["REMOVE_IMPORTED_FILE"],
+    "upload limit": ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
+    "file size": ["MAX_UPLOAD_SIZE"],
+    "max upload": ["MAX_UPLOAD_SIZE"],
+    size: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"],
+    limit: [
+      "MAX_UPLOAD_SIZE",
+      "CHUNK_UPLOAD_SIZE",
+      "ENABLE_DOWNLOAD_QUOTA",
+      "GLOBAL_DOWNLOAD_QUOTA",
+      "CACHE_MAX_MB",
+    ],
+    chunk: ["CHUNK_UPLOAD_SIZE"],
+    chunks: ["CHUNK_UPLOAD_SIZE"],
+    "chunked upload": ["CHUNK_UPLOAD_SIZE"],
+    "large file": ["CHUNK_UPLOAD_SIZE"],
+    resume: ["CHUNK_UPLOAD_SIZE"],
+    scan: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"],
+    batch: ["scan_upload_path", "BATCH_ADD_IN_FORCE"],
+    "scan directory": ["scan_upload_path"],
+    "import directory": ["scan_upload_path"],
+    "batch import": ["scan_upload_path"],
+    metadata: ["auto_fill_meta", "META_SELECTED_SOURCES", "DEFAULT_LANGUAGE"],
+    "book info": ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    "source file": ["KEEP_UPLOAD_SOURCE_FILE", "REMOVE_IMPORTED_FILE"],
+    "keep source": ["KEEP_UPLOAD_SOURCE_FILE"],
+    "temp file": ["KEEP_UPLOAD_SOURCE_FILE"],
+    staged: ["KEEP_UPLOAD_SOURCE_FILE"],
+    "delete source": ["REMOVE_IMPORTED_FILE"],
+    "remove original": ["REMOVE_IMPORTED_FILE"],
     // Import & Storage · import rules
-    pdf: ["PDF_TILE_WITH_FILE_NAME", "PDF_READER"], filename: ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"], "file name": ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"],
-    txt: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], txtz: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], server: ["ENABLE_SERVER_FILE_IMPORT"], "bind directory": ["ENABLE_SERVER_FILE_IMPORT"], "browse server": ["ENABLE_SERVER_FILE_IMPORT"],
-    isbn: ["BATCH_ADD_IN_FORCE"], force: ["BATCH_ADD_IN_FORCE"], invalid: ["BATCH_ADD_IN_FORCE"],
-    "top folder": ["IMPORT_CATEGORY_WITH_FOLDER"], "first level folder": ["IMPORT_CATEGORY_WITH_FOLDER"], "custom category": ["IMPORT_CATEGORY_WITH_FOLDER"], "folder category": ["IMPORT_CATEGORY_WITH_FOLDER"],
-    throttle: ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"], "rate limit": ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"], cooldown: ["auto_fill_pause_on_throttle"], pause: ["auto_fill_pause_on_throttle"],
-    duplicate: ["UPLOAD_IGNORE_TITLE_CHECKING"], duplicated: ["UPLOAD_IGNORE_TITLE_CHECKING"], duplicates: ["UPLOAD_IGNORE_TITLE_CHECKING"], "same book": ["UPLOAD_IGNORE_TITLE_CHECKING"], "title check": ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    pdf: ["PDF_TILE_WITH_FILE_NAME", "PDF_READER"],
+    filename: ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"],
+    "file name": ["PDF_TILE_WITH_FILE_NAME", "BOOK_NAMES_FORMAT"],
+    txt: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    txtz: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    server: ["ENABLE_SERVER_FILE_IMPORT"],
+    "bind directory": ["ENABLE_SERVER_FILE_IMPORT"],
+    "browse server": ["ENABLE_SERVER_FILE_IMPORT"],
+    isbn: ["BATCH_ADD_IN_FORCE"],
+    force: ["BATCH_ADD_IN_FORCE"],
+    invalid: ["BATCH_ADD_IN_FORCE"],
+    "top folder": ["IMPORT_CATEGORY_WITH_FOLDER"],
+    "first level folder": ["IMPORT_CATEGORY_WITH_FOLDER"],
+    "custom category": ["IMPORT_CATEGORY_WITH_FOLDER"],
+    "folder category": ["IMPORT_CATEGORY_WITH_FOLDER"],
+    throttle: ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"],
+    "rate limit": ["auto_fill_pause_on_throttle", "ENABLE_DOWNLOAD_QUOTA"],
+    cooldown: ["auto_fill_pause_on_throttle"],
+    pause: ["auto_fill_pause_on_throttle"],
+    duplicate: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    duplicated: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    duplicates: ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    "same book": ["UPLOAD_IGNORE_TITLE_CHECKING"],
+    "title check": ["UPLOAD_IGNORE_TITLE_CHECKING"],
     // Import & Storage · auto import & storage layout
-    "auto import": ["IMPORT_BY_INOTIFY"], watch: ["IMPORT_BY_INOTIFY"], monitor: ["IMPORT_BY_INOTIFY"], monitoring: ["IMPORT_BY_INOTIFY"], inotify: ["IMPORT_BY_INOTIFY"], realtime: ["IMPORT_BY_INOTIFY"],
-    rename: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"], "folder rename": ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"], "move folder": ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
-    storage: ["BOOK_NAMES_FORMAT", "TRASH"], layout: ["BOOK_NAMES_FORMAT"], pinyin: ["BOOK_NAMES_FORMAT"], utf8: ["BOOK_NAMES_FORMAT"], encoding: ["BOOK_NAMES_FORMAT"], "file naming": ["BOOK_NAMES_FORMAT"],
+    "auto import": ["IMPORT_BY_INOTIFY"],
+    watch: ["IMPORT_BY_INOTIFY"],
+    monitor: ["IMPORT_BY_INOTIFY"],
+    monitoring: ["IMPORT_BY_INOTIFY"],
+    inotify: ["IMPORT_BY_INOTIFY"],
+    realtime: ["IMPORT_BY_INOTIFY"],
+    rename: ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    "folder rename": ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    "move folder": ["UPDATE_CATEGORY_WITH_FOLDER_RENAME"],
+    storage: ["BOOK_NAMES_FORMAT", "TRASH"],
+    layout: ["BOOK_NAMES_FORMAT"],
+    pinyin: ["BOOK_NAMES_FORMAT"],
+    utf8: ["BOOK_NAMES_FORMAT"],
+    encoding: ["BOOK_NAMES_FORMAT"],
+    "file naming": ["BOOK_NAMES_FORMAT"],
     // Push & Email · smtp
-    smtp: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption"], "mail server": ["smtp_server"], sender: ["smtp_server", "smtp_username"], username: ["smtp_username"], account: ["smtp_username"],
-    password: ["smtp_password", "cookie_secret", "INVITE_CODE", "AI_DEEPSEEK_API_KEY", "BOOKBARN_TOKEN", "RESET_MAIL_TITLE"], "app password": ["smtp_password"], "auth code": ["smtp_password"],
-    encryption: ["smtp_encryption"], ssl: ["smtp_encryption", "SSL"], tls: ["smtp_encryption"], port: ["smtp_server", "smtp_encryption"],
-    email: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT", "RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"], mail: ["smtp_server", "smtp_username", "smtp_password", "push_title", "SEND_MAIL_FOR_NEW_BOOKS"],
-    kindle: ["DEVICES", "push_title", "smtp_server"], reminder: ["SEND_MAIL_FOR_NEW_BOOKS"], notify: ["SEND_MAIL_FOR_NEW_BOOKS"], notification: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"],
+    smtp: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption"],
+    "mail server": ["smtp_server"],
+    sender: ["smtp_server", "smtp_username"],
+    username: ["smtp_username"],
+    account: ["smtp_username"],
+    password: [
+      "smtp_password",
+      "cookie_secret",
+      "INVITE_CODE",
+      "AI_DEEPSEEK_API_KEY",
+      "BOOKBARN_TOKEN",
+      "RESET_MAIL_TITLE",
+    ],
+    "app password": ["smtp_password"],
+    "auth code": ["smtp_password"],
+    encryption: ["smtp_encryption"],
+    ssl: ["smtp_encryption", "SSL"],
+    tls: ["smtp_encryption"],
+    port: ["smtp_server", "smtp_encryption"],
+    email: [
+      "smtp_server",
+      "smtp_username",
+      "smtp_password",
+      "smtp_encryption",
+      "push_title",
+      "push_content",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+      "SIGNUP_MAIL_TITLE",
+      "SIGNUP_MAIL_CONTENT",
+      "RESET_MAIL_TITLE",
+      "RESET_MAIL_CONTENT",
+    ],
+    mail: [
+      "smtp_server",
+      "smtp_username",
+      "smtp_password",
+      "push_title",
+      "SEND_MAIL_FOR_NEW_BOOKS",
+    ],
+    kindle: ["DEVICES", "push_title", "smtp_server"],
+    reminder: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    notify: ["SEND_MAIL_FOR_NEW_BOOKS"],
+    notification: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"],
     // Push & Email · devices
-    device: ["DEVICES"], devices: ["DEVICES"], ereader: ["DEVICES"], "e-reader": ["DEVICES"], boox: ["DEVICES"], koreader: ["DEVICES"], duokan: ["DEVICES"], ireader: ["DEVICES"], hanwang: ["DEVICES"], dangdang: ["DEVICES"], purelibro: ["DEVICES"], ftp: ["DEVICES"],
+    device: ["DEVICES"],
+    devices: ["DEVICES"],
+    ereader: ["DEVICES"],
+    "e-reader": ["DEVICES"],
+    boox: ["DEVICES"],
+    koreader: ["DEVICES"],
+    duokan: ["DEVICES"],
+    ireader: ["DEVICES"],
+    hanwang: ["DEVICES"],
+    dangdang: ["DEVICES"],
+    purelibro: ["DEVICES"],
+    ftp: ["DEVICES"],
     // External Services · book info sources
-    source: ["META_SELECTED_SOURCES", "auto_fill_meta"], sources: ["META_SELECTED_SOURCES", "auto_fill_meta"], scrape: ["auto_fill_meta", "META_SELECTED_SOURCES"], scraping: ["auto_fill_meta", "META_SELECTED_SOURCES"], douban: ["auto_fill_meta", "META_SELECTED_SOURCES", "douban_baseurl", "douban_apikey", "douban_max_count", "douban_v2_max_per_hour"], mirror: ["douban_baseurl"],
-    frequency: ["auto_fill_qpm"], "per minute": ["auto_fill_qpm"], qpm: ["auto_fill_qpm"], pace: ["auto_fill_qpm"],
-    "per hour": ["douban_v2_max_per_hour"], hourly: ["douban_v2_max_per_hour"], "hourly limit": ["douban_v2_max_per_hour"],
-    api: ["AI_API_URL", "AI_DEEPSEEK_API_KEY", "douban_apikey", "douban_baseurl"], "api key": ["douban_apikey", "AI_DEEPSEEK_API_KEY", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"], key: ["douban_apikey", "AI_DEEPSEEK_API_KEY", "cookie_secret", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"], count: ["douban_max_count", "MAIN_PAGE_RANDOM_COUNT", "MAIN_PAGE_RECENT_COUNT"], results: ["douban_max_count"],
+    source: ["META_SELECTED_SOURCES", "auto_fill_meta"],
+    sources: ["META_SELECTED_SOURCES", "auto_fill_meta"],
+    scrape: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    scraping: ["auto_fill_meta", "META_SELECTED_SOURCES"],
+    douban: [
+      "auto_fill_meta",
+      "META_SELECTED_SOURCES",
+      "douban_baseurl",
+      "douban_apikey",
+      "douban_max_count",
+      "douban_v2_max_per_hour",
+    ],
+    mirror: ["douban_baseurl"],
+    frequency: ["auto_fill_qpm"],
+    "per minute": ["auto_fill_qpm"],
+    qpm: ["auto_fill_qpm"],
+    pace: ["auto_fill_qpm"],
+    "per hour": ["douban_v2_max_per_hour"],
+    hourly: ["douban_v2_max_per_hour"],
+    "hourly limit": ["douban_v2_max_per_hour"],
+    api: [
+      "AI_API_URL",
+      "AI_DEEPSEEK_API_KEY",
+      "douban_apikey",
+      "douban_baseurl",
+    ],
+    "api key": [
+      "douban_apikey",
+      "AI_DEEPSEEK_API_KEY",
+      "AI_MCP_TOKEN",
+      "BOOKBARN_TOKEN",
+    ],
+    key: [
+      "douban_apikey",
+      "AI_DEEPSEEK_API_KEY",
+      "cookie_secret",
+      "AI_MCP_TOKEN",
+      "BOOKBARN_TOKEN",
+    ],
+    count: [
+      "douban_max_count",
+      "MAIN_PAGE_RANDOM_COUNT",
+      "MAIN_PAGE_RECENT_COUNT",
+    ],
+    results: ["douban_max_count"],
     // External Services · bookbarn & AI
-    bookbarn: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"], token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"], "auth token": ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
-    ai: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_API_URL", "AI_MODEL", "AI_MCP_TOKEN", "AI_ALLOW_SET_CATEGORY", "AI_FILL_PROMPT"], assistant: ["AI_ENABLED"], "artificial intelligence": ["AI_ENABLED"], deepseek: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_MODEL"], model: ["AI_MODEL"], prompt: ["AI_FILL_PROMPT"], synopsis: ["AI_FILL_PROMPT"], "metadata prompt": ["AI_FILL_PROMPT"], mcp: ["AI_MCP_TOKEN"], "auto category": ["AI_ALLOW_SET_CATEGORY"], generate: ["AI_ALLOW_SET_CATEGORY"],
+    bookbarn: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"],
+    token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    "auth token": ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    index: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    indexing: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    tokenize: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    tokenizer: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    explore: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    keyword: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    keywords: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    summary: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    ai: [
+      "AI_ENABLED",
+      "AI_DEEPSEEK_API_KEY",
+      "AI_API_URL",
+      "AI_MODEL",
+      "AI_MCP_TOKEN",
+      "AI_ALLOW_SET_CATEGORY",
+      "AI_FILL_PROMPT",
+    ],
+    assistant: ["AI_ENABLED"],
+    "artificial intelligence": ["AI_ENABLED"],
+    deepseek: ["AI_ENABLED", "AI_DEEPSEEK_API_KEY", "AI_MODEL"],
+    model: ["AI_MODEL"],
+    prompt: ["AI_FILL_PROMPT"],
+    synopsis: ["AI_FILL_PROMPT"],
+    "metadata prompt": ["AI_FILL_PROMPT"],
+    mcp: ["AI_MCP_TOKEN"],
+    "auto category": ["AI_ALLOW_SET_CATEGORY"],
+    generate: ["AI_ALLOW_SET_CATEGORY"],
     // Services & Protocols
-    webdav: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"], mount: ["ENABLE_WEBDAV_SERVICE"], writable: ["WEBDAV_SYNC_FOLDER"], "read write": ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
-    opds: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"], auth: ["ENABLE_OPDS_AUTH"], authentication: ["ENABLE_OPDS_AUTH"], catalog: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
-    podcast: ["ENABLE_PODCAST_SERVICE"], podcasts: ["ENABLE_PODCAST_SERVICE"], subscribe: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"], subscription: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"], audiobook: ["ENABLE_PODCAST_SERVICE", "ENABLE_AUDIO_CONVERSION_LOG", "ENABLE_AUDIO_SUBTITLE"], audiobooks: ["ENABLE_PODCAST_SERVICE", "ENABLE_AUDIO_CONVERSION_LOG", "ENABLE_AUDIO_SUBTITLE"],
-    cdn: ["static_host"], domain: ["static_host"], acceleration: ["static_host", "PERFORMANCE_MODE"], "static assets": ["static_host"], "static host": ["static_host"],
-    cookie: ["cookie_secret"], secret: ["cookie_secret", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"], security: ["cookie_secret", "INVITE_MODE", "ENABLE_OPDS_AUTH", "SSL"], certificate: ["SSL", "static_host"], cert: ["SSL", "static_host"], https: ["SSL", "static_host"],
+    webdav: ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    mount: ["ENABLE_WEBDAV_SERVICE"],
+    writable: ["WEBDAV_SYNC_FOLDER"],
+    "read write": ["ENABLE_WEBDAV_SERVICE", "WEBDAV_SYNC_FOLDER"],
+    opds: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
+    auth: ["ENABLE_OPDS_AUTH"],
+    authentication: ["ENABLE_OPDS_AUTH"],
+    catalog: ["ENABLE_OPDS_SERVICE", "ENABLE_OPDS_AUTH"],
+    podcast: ["ENABLE_PODCAST_SERVICE"],
+    podcasts: ["ENABLE_PODCAST_SERVICE"],
+    subscribe: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"],
+    subscription: ["ENABLE_PODCAST_SERVICE", "ENABLE_OPDS_SERVICE"],
+    audiobook: [
+      "ENABLE_PODCAST_SERVICE",
+      "ENABLE_AUDIO_CONVERSION_LOG",
+      "ENABLE_AUDIO_SUBTITLE",
+    ],
+    audiobooks: [
+      "ENABLE_PODCAST_SERVICE",
+      "ENABLE_AUDIO_CONVERSION_LOG",
+      "ENABLE_AUDIO_SUBTITLE",
+    ],
+    cdn: ["static_host"],
+    domain: ["static_host"],
+    acceleration: ["static_host", "PERFORMANCE_MODE"],
+    "static assets": ["static_host"],
+    "static host": ["static_host"],
+    cookie: ["cookie_secret"],
+    secret: ["cookie_secret", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"],
+    security: ["cookie_secret", "INVITE_MODE", "ENABLE_OPDS_AUTH", "SSL"],
+    certificate: ["SSL", "static_host"],
+    cert: ["SSL", "static_host"],
+    https: ["SSL", "static_host"],
     // System & Performance · performance & cache
-    lite: ["PERFORMANCE_MODE"], performance: ["PERFORMANCE_MODE", "THUMB_CACHE"], "low-end": ["PERFORMANCE_MODE"], "low spec": ["PERFORMANCE_MODE"], slow: ["PERFORMANCE_MODE", "THUMB_CACHE"], speed: ["PERFORMANCE_MODE"], lag: ["PERFORMANCE_MODE", "THUMB_CACHE"], laggy: ["PERFORMANCE_MODE", "THUMB_CACHE"],
-    cache: ["THUMB_CACHE", "CACHE_MAX_MB"], thumbnail: ["THUMB_CACHE"], thumbnails: ["THUMB_CACHE"], thumbs: ["THUMB_CACHE"], "cache size": ["CACHE_MAX_MB"], mb: ["CACHE_MAX_MB"],
-    memory: ["LITE_GROUP_RESOURCES"], ram: ["LITE_GROUP_RESOURCES"], cpu: ["LITE_GROUP_RESOURCES", "PERFORMANCE_MODE"], resources: ["LITE_GROUP_RESOURCES"], "save resources": ["LITE_GROUP_RESOURCES"],
-    simplify: ["LITE_GROUP_RECOMMEND", "LITE_GROUP_FILES", "LITE_GROUP_BACKGROUND"], lighter: ["LITE_GROUP_RECOMMEND", "LITE_GROUP_FILES", "LITE_GROUP_BACKGROUND", "LITE_GROUP_RESOURCES"], background: ["LITE_GROUP_BACKGROUND"], "background tasks": ["LITE_GROUP_BACKGROUND"],
-    "faster search": ["LITE_GROUP_LISTING"], "list speed": ["LITE_GROUP_LISTING"], "image processing": ["LITE_GROUP_FILES"], "image handling": ["LITE_GROUP_FILES"],
+    lite: ["PERFORMANCE_MODE"],
+    performance: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    "low-end": ["PERFORMANCE_MODE"],
+    "low spec": ["PERFORMANCE_MODE"],
+    slow: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    speed: ["PERFORMANCE_MODE"],
+    lag: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    laggy: ["PERFORMANCE_MODE", "THUMB_CACHE"],
+    cache: ["THUMB_CACHE", "CACHE_MAX_MB"],
+    thumbnail: ["THUMB_CACHE"],
+    thumbnails: ["THUMB_CACHE"],
+    thumbs: ["THUMB_CACHE"],
+    "cache size": ["CACHE_MAX_MB"],
+    mb: ["CACHE_MAX_MB"],
+    memory: ["LITE_GROUP_RESOURCES"],
+    ram: ["LITE_GROUP_RESOURCES"],
+    cpu: ["LITE_GROUP_RESOURCES", "PERFORMANCE_MODE"],
+    resources: ["LITE_GROUP_RESOURCES"],
+    "save resources": ["LITE_GROUP_RESOURCES"],
+    simplify: [
+      "LITE_GROUP_RECOMMEND",
+      "LITE_GROUP_FILES",
+      "LITE_GROUP_BACKGROUND",
+    ],
+    lighter: [
+      "LITE_GROUP_RECOMMEND",
+      "LITE_GROUP_FILES",
+      "LITE_GROUP_BACKGROUND",
+      "LITE_GROUP_RESOURCES",
+    ],
+    background: ["LITE_GROUP_BACKGROUND"],
+    "background tasks": ["LITE_GROUP_BACKGROUND"],
+    "faster search": ["LITE_GROUP_LISTING"],
+    "list speed": ["LITE_GROUP_LISTING"],
+    "image processing": ["LITE_GROUP_FILES"],
+    "image handling": ["LITE_GROUP_FILES"],
     // System & Performance · logs & debug
-    log: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"], logs: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"], logging: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"], debug: ["LOG_LEVEL_DEBUG"], debugging: ["LOG_LEVEL_DEBUG"], troubleshoot: ["LOG_LEVEL_DEBUG"],
-    subtitle: ["ENABLE_AUDIO_SUBTITLE"], subtitles: ["ENABLE_AUDIO_SUBTITLE"], srt: ["ENABLE_AUDIO_SUBTITLE"],
-    restart: ["autoreload"], reboot: ["autoreload"], reload: ["autoreload"], "take effect": ["autoreload"], timeout: ["convert_timeout"], "conversion timeout": ["convert_timeout"],
+    log: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"],
+    logs: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"],
+    logging: ["LOG_LEVEL_DEBUG", "ENABLE_AUDIO_CONVERSION_LOG"],
+    debug: ["LOG_LEVEL_DEBUG"],
+    debugging: ["LOG_LEVEL_DEBUG"],
+    troubleshoot: ["LOG_LEVEL_DEBUG"],
+    subtitle: ["ENABLE_AUDIO_SUBTITLE"],
+    subtitles: ["ENABLE_AUDIO_SUBTITLE"],
+    srt: ["ENABLE_AUDIO_SUBTITLE"],
+    restart: ["autoreload"],
+    reboot: ["autoreload"],
+    reload: ["autoreload"],
+    "take effect": ["autoreload"],
+    timeout: ["convert_timeout"],
+    "conversion timeout": ["convert_timeout"],
     // System & Performance · updates & toolbox
-    update: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], updates: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE", "MAIN_PAGE_RECENT_COUNT"], version: ["AUTO_CHECKING_NEW_VERSION"], upgrade: ["AUTO_CHECKING_NEW_VERSION"], "check update": ["AUTO_CHECKING_NEW_VERSION"],
-    toolbox: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], tools: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], developer: ["ENABLE_TOOLBOX_DEV_MODE"], "dev mode": ["ENABLE_TOOLBOX_DEV_MODE"], store: ["ENABLE_TOOLBOX_STORE"], marketplace: ["ENABLE_TOOLBOX_STORE"], plugin: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"], plugins: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"], extension: ["ENABLE_TOOLBOX_STORE"], zip: ["ENABLE_TOOLBOX_DEV_MODE"],
+    update: ["AUTO_CHECKING_NEW_VERSION"],
+    updates: ["AUTO_CHECKING_NEW_VERSION", "MAIN_PAGE_RECENT_COUNT"],
+    version: ["AUTO_CHECKING_NEW_VERSION"],
+    upgrade: ["AUTO_CHECKING_NEW_VERSION"],
+    "check update": ["AUTO_CHECKING_NEW_VERSION"],
+    toolbox: ["ENABLE_TOOLBOX_DEV_MODE"],
+    tools: ["ENABLE_TOOLBOX_DEV_MODE"],
+    developer: ["ENABLE_TOOLBOX_DEV_MODE"],
+    "dev mode": ["ENABLE_TOOLBOX_DEV_MODE"],
+    plugin: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    plugins: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // System & Performance · cleanup
-    "recycle bin": ["TRASH"], trash: ["TRASH"], "trash bin": ["TRASH"], cleanup: ["TRASH", "REMOVE_IMPORTED_FILE"], "clean up": ["TRASH", "REMOVE_IMPORTED_FILE"], disk: ["TRASH"], space: ["TRASH", "CACHE_MAX_MB"], delete: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
+    "recycle bin": ["TRASH"],
+    trash: ["TRASH"],
+    "trash bin": ["TRASH"],
+    cleanup: ["TRASH", "REMOVE_IMPORTED_FILE"],
+    "clean up": ["TRASH", "REMOVE_IMPORTED_FILE"],
+    disk: ["TRASH"],
+    space: ["TRASH", "CACHE_MAX_MB"],
+    delete: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
 };
 
@@ -1927,7 +3895,10 @@ function aliasScoresFor(token) {
     if (word === token || word.length < 2) return;
     if (token.indexOf(word) < 0 && word.indexOf(token) < 0) return;
     ALIAS_LOOKUP[word].forEach((key) => {
-      const partial = Math.min(ALIAS_SCORE_PARTIAL_MAX, (scores[key] || ALIAS_SCORE_PARTIAL) + ALIAS_SCORE_PARTIAL_STEP);
+      const partial = Math.min(
+        ALIAS_SCORE_PARTIAL_MAX,
+        (scores[key] || ALIAS_SCORE_PARTIAL) + ALIAS_SCORE_PARTIAL_STEP,
+      );
       scores[key] = Math.max(scores[key] || 0, partial);
     });
   });
@@ -1936,6 +3907,7 @@ function aliasScoresFor(token) {
 
 export default {
   components: {
+    "book-explore-index-status": BookExploreIndexStatus,
     "ssl-manager": SSLManager,
     "cover-background-manager": CoverBackgroundManager,
     "reading-range-dialog": ReadingRangeDialog,
@@ -1976,7 +3948,11 @@ export default {
             icon: "mdi-home",
             title: "settings.sec_site_id",
             fields: [
-              { icon: "mdi-home", key: "site_title", label: "settings.site_title" },
+              {
+                icon: "mdi-home",
+                key: "site_title",
+                label: "settings.site_title",
+              },
               {
                 icon: "mdi-link-variant",
                 key: "SITE_URL",
@@ -2004,9 +3980,36 @@ export default {
                   })),
                 ],
               },
-              { icon: "mdi-copyright", key: "HEADER", label: "settings.site_header", type: "textarea" },
-              { icon: "mdi-copyright", key: "FOOTER", label: "settings.site_footer", type: "textarea" },
-              { icon: "mdi-closed-caption-outline", key: "FOOTER_WATERMARK", label: "settings.footer_watermark" },
+              {
+                icon: "mdi-theme-light-dark",
+                key: "site_theme",
+                label: "settings.site_theme",
+                type: "select",
+                items: [
+                  {
+                    text: this.$t("settings.site_theme_light"),
+                    value: "light",
+                  },
+                  { text: this.$t("settings.site_theme_dark"), value: "dark" },
+                ],
+              },
+              {
+                icon: "mdi-copyright",
+                key: "HEADER",
+                label: "settings.site_header",
+                type: "textarea",
+              },
+              {
+                icon: "mdi-copyright",
+                key: "FOOTER",
+                label: "settings.site_footer",
+                type: "textarea",
+              },
+              {
+                icon: "mdi-closed-caption-outline",
+                key: "FOOTER_WATERMARK",
+                label: "settings.footer_watermark",
+              },
               {
                 icon: "mdi-web",
                 key: "site_language",
@@ -2014,10 +4017,10 @@ export default {
                 type: "select",
                 al: ["中文", "english", "繁體"],
                 items: [
-                  { text: this.$t('language.followSystem'), value: "auto" },
-                  { text: this.$t('language.zh'), value: "zh" },
-                  { text: this.$t('language.zh_TW'), value: "zh-TW" },
-                  { text: this.$t('language.en'), value: "en" },
+                  { text: this.$t("language.followSystem"), value: "auto" },
+                  { text: this.$t("language.zh"), value: "zh" },
+                  { text: this.$t("language.zh_TW"), value: "zh-TW" },
+                  { text: this.$t("language.en"), value: "en" },
                 ],
               },
               {
@@ -2031,15 +4034,36 @@ export default {
                 items: [
                   { text: this.$t("settings.tz_auto"), value: "auto" },
                   { text: this.$t("settings.tz_m12"), value: "Etc/GMT+12" },
-                  { text: this.$t("settings.tz_m11"), value: "Pacific/Pago_Pago" },
-                  { text: this.$t("settings.tz_m10"), value: "Pacific/Honolulu" },
-                  { text: this.$t("settings.tz_m9"), value: "America/Anchorage" },
-                  { text: this.$t("settings.tz_m8"), value: "America/Los_Angeles" },
+                  {
+                    text: this.$t("settings.tz_m11"),
+                    value: "Pacific/Pago_Pago",
+                  },
+                  {
+                    text: this.$t("settings.tz_m10"),
+                    value: "Pacific/Honolulu",
+                  },
+                  {
+                    text: this.$t("settings.tz_m9"),
+                    value: "America/Anchorage",
+                  },
+                  {
+                    text: this.$t("settings.tz_m8"),
+                    value: "America/Los_Angeles",
+                  },
                   { text: this.$t("settings.tz_m7"), value: "America/Denver" },
                   { text: this.$t("settings.tz_m6"), value: "America/Chicago" },
-                  { text: this.$t("settings.tz_m5"), value: "America/New_York" },
-                  { text: this.$t("settings.tz_m4"), value: "America/Santiago" },
-                  { text: this.$t("settings.tz_m3"), value: "America/Sao_Paulo" },
+                  {
+                    text: this.$t("settings.tz_m5"),
+                    value: "America/New_York",
+                  },
+                  {
+                    text: this.$t("settings.tz_m4"),
+                    value: "America/Santiago",
+                  },
+                  {
+                    text: this.$t("settings.tz_m3"),
+                    value: "America/Sao_Paulo",
+                  },
                   { text: this.$t("settings.tz_m2"), value: "America/Noronha" },
                   { text: this.$t("settings.tz_m1"), value: "Atlantic/Azores" },
                   { text: this.$t("settings.tz_p0"), value: "Europe/London" },
@@ -2053,9 +4077,15 @@ export default {
                   { text: this.$t("settings.tz_p7"), value: "Asia/Bangkok" },
                   { text: this.$t("settings.tz_p8"), value: "Asia/Shanghai" },
                   { text: this.$t("settings.tz_p9"), value: "Asia/Tokyo" },
-                  { text: this.$t("settings.tz_p10"), value: "Australia/Sydney" },
+                  {
+                    text: this.$t("settings.tz_p10"),
+                    value: "Australia/Sydney",
+                  },
                   { text: this.$t("settings.tz_p11"), value: "Pacific/Noumea" },
-                  { text: this.$t("settings.tz_p12"), value: "Pacific/Auckland" },
+                  {
+                    text: this.$t("settings.tz_p12"),
+                    value: "Pacific/Auckland",
+                  },
                 ],
               },
               {
@@ -2068,7 +4098,10 @@ export default {
                     text: this.$t("settings.index_page_type_index"),
                     value: "index",
                   },
-                  { text: this.$t("settings.index_page_type_all"), value: "all" },
+                  {
+                    text: this.$t("settings.index_page_type_all"),
+                    value: "all",
+                  },
                   {
                     text: this.$t("settings.index_page_type_categories"),
                     value: "categories",
@@ -2119,8 +4152,20 @@ export default {
                 })),
                 module: "shared_reading",
               },
-              { icon: "mdi-auto-fix", key: "RECOMMEND_ENABLE", label: "settings.recommend_enable", type: "checkbox", module: "shared_reading" },
-              { icon: "mdi-account-group-outline", key: "RECOMMEND_USE_CROWD", label: "settings.recommend_use_crowd", type: "checkbox", module: "shared_reading" },
+              {
+                icon: "mdi-auto-fix",
+                key: "RECOMMEND_ENABLE",
+                label: "settings.recommend_enable",
+                type: "checkbox",
+                module: "shared_reading",
+              },
+              {
+                icon: "mdi-account-group-outline",
+                key: "RECOMMEND_USE_CROWD",
+                label: "settings.recommend_use_crowd",
+                type: "checkbox",
+                module: "shared_reading",
+              },
               {
                 icon: "mdi-animation",
                 key: "ENABLE_HOME_MOTION",
@@ -2163,8 +4208,8 @@ export default {
                     key: "ENABLE_BOOKS_TYPE_CONVERT_DIRECT",
                     label: "settings.enable_book_type_convert_directly",
                     type: "checkbox",
-                  }
-                ]
+                  },
+                ],
               },
               {
                 icon: "mdi-page-layout-sidebar-left",
@@ -2177,17 +4222,33 @@ export default {
                 items: [
                   // module: 模块关闭时该选项视作「锁定」——从展示值里滤掉（呈现为未勾选），
                   // 但保存时按存储值补回，关掉期间改其它项不会把这条永久删掉。
-                  { value: "audiobooks", text: "appHeader.audioBooks", module: "audio" },
+                  {
+                    value: "audiobooks",
+                    text: "appHeader.audioBooks",
+                    module: "audio",
+                  },
                   { value: "authors", text: "appHeader.authors" },
                   { value: "publishers", text: "appHeader.publishers" },
-                  { value: "folders", text: "appHeader.folders", requires: "ENABLE_FOLDER_BROWSE" },
+                  {
+                    value: "folders",
+                    text: "appHeader.folders",
+                    requires: "ENABLE_FOLDER_BROWSE",
+                  },
                   { value: "categories", text: "nav.categories" },
                   { value: "tags", text: "appHeader.tags" },
                   { value: "series", text: "appHeader.series" },
                   { value: "languages", text: "appHeader.languages" },
                   { value: "rating", text: "appHeader.rating" },
-                  { value: "booklists", text: "appHeader.booklists", module: "shared_reading" },
-                  { value: "friends", text: "appHeader.friendLinks", module: "shared_reading" },
+                  {
+                    value: "booklists",
+                    text: "appHeader.booklists",
+                    module: "shared_reading",
+                  },
+                  {
+                    value: "friends",
+                    text: "appHeader.friendLinks",
+                    module: "shared_reading",
+                  },
                 ],
               },
             ],
@@ -2225,8 +4286,16 @@ export default {
                 label: "settings.epub_viewer",
                 type: "select",
                 items: [
-                  { text: this.$t("settings.epubjs"), value: "epubjs.html", icon: "mdi-alpha-e-circle-outline" },
-                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-water-outline" }
+                  {
+                    text: this.$t("settings.epubjs"),
+                    value: "epubjs.html",
+                    icon: "mdi-alpha-e-circle-outline",
+                  },
+                  {
+                    text: this.$t("settings.myreader"),
+                    value: "MyReader",
+                    icon: "mdi-alpha-m-circle-outline",
+                  },
                 ],
               },
               {
@@ -2235,15 +4304,51 @@ export default {
                 label: "settings.pdf_viewer",
                 type: "select",
                 items: [
-                  { text: this.$t("settings.pdf_viewer_default"), value: PDF_READER_DEFAULT, icon: "mdi-file-pdf-box" },
-                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-water-outline" }
+                  {
+                    text: this.$t("settings.pdf_viewer_default"),
+                    value: PDF_READER_DEFAULT,
+                    icon: "mdi-file-pdf-box",
+                  },
+                  {
+                    text: this.$t("settings.myreader"),
+                    value: "MyReader",
+                    icon: "mdi-alpha-m-circle-outline",
+                  },
                 ],
               },
-              { icon: "mdi-sync", key: "ENABLE_DATA_SYNC", label: "settings.enable_data_sync", type: "checkbox" },
-              { icon: "mdi-image-sync-outline", key: "USE_DYNAMIC_COVER", label: "settings.use_dynamic_cover", type: "checkbox", expand: "cover_backgrounds", al: ["封面背景", "背景图", "cover background"] },
-              { icon: "mdi-face-man-outline", key: "ENABLE_AUTHOR_INFO", label: "settings.enable_author_info", type: "checkbox" },
-              { icon: "mdi-chart-line", key: "ALLOW_USER_DISABLE_STATISTIC", label: "settings.allow_user_disable_statistic", type: "checkbox" },
-              { icon: "mdi-note-multiple-outline", key: "ENABLE_SHARED_NOTES", label: "settings.enable_shared_notes", type: "checkbox", module: "shared_reading" },
+              {
+                icon: "mdi-sync",
+                key: "ENABLE_DATA_SYNC",
+                label: "settings.enable_data_sync",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-image-sync-outline",
+                key: "USE_DYNAMIC_COVER",
+                label: "settings.use_dynamic_cover",
+                type: "checkbox",
+                expand: "cover_backgrounds",
+                al: ["封面背景", "背景图", "cover background"],
+              },
+              {
+                icon: "mdi-face-man-outline",
+                key: "ENABLE_AUTHOR_INFO",
+                label: "settings.enable_author_info",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-chart-line",
+                key: "ALLOW_USER_DISABLE_STATISTIC",
+                label: "settings.allow_user_disable_statistic",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-note-multiple-outline",
+                key: "ENABLE_SHARED_NOTES",
+                label: "settings.enable_shared_notes",
+                type: "checkbox",
+                module: "shared_reading",
+              },
             ],
           },
           {
@@ -2252,7 +4357,13 @@ export default {
             title: "settings.book_tags",
             desc: "settings.book_tags_description",
             fields: [
-              { icon: "mdi-tag-outline", key: "BOOK_NAV", type: "book_nav", label: "settings.book_nav", al: ["书单", "分类", "导航"] },
+              {
+                icon: "mdi-tag-outline",
+                key: "BOOK_NAV",
+                type: "book_nav",
+                label: "settings.book_nav",
+                al: ["书单", "分类", "导航"],
+              },
             ],
           },
           {
@@ -2261,9 +4372,24 @@ export default {
             title: "settings.sec_reader_review",
             module: "shared_reading",
             fields: [
-              { icon: "mdi-star-outline", key: "ENABLE_BOOK_REVIEW", label: "settings.enable_book_review", type: "checkbox" },
-              { icon: "mdi-shield-check-outline", key: "REVIEW_REQUIRES_APPROVAL", label: "settings.review_requires_approval", type: "checkbox" },
-              { icon: "mdi-thumb-up-outline", key: "ENABLE_BOOK_RECOMMEND_TO_OTHERS", label: "settings.enable_book_recommend_to_others", type: "checkbox" },
+              {
+                icon: "mdi-star-outline",
+                key: "ENABLE_BOOK_REVIEW",
+                label: "settings.enable_book_review",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-shield-check-outline",
+                key: "REVIEW_REQUIRES_APPROVAL",
+                label: "settings.review_requires_approval",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-thumb-up-outline",
+                key: "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
+                label: "settings.enable_book_recommend_to_others",
+                type: "checkbox",
+              },
             ],
           },
           {
@@ -2276,6 +4402,27 @@ export default {
                 key: "ENABLE_FOLDER_BROWSE",
                 label: "settings.enable_folder_browse",
                 type: "checkbox",
+              },
+              {
+                icon: "mdi-bottle-tonic-outline",
+                key: "EPUB_REVISION_ENABLED",
+                label: "settings.enable_epub_revision",
+                type: "checkbox",
+                al: [
+                  "合并批注",
+                  "批注合并",
+                  "漂流瓶",
+                  "书库写回",
+                  "EPUB写回",
+                  "合併批註",
+                  "批註合併",
+                  "寫回",
+                  "merge annotations",
+                  "annotation merge",
+                  "bottle",
+                  "message bottle",
+                  "writeback",
+                ],
               },
             ],
             special: "stamp",
@@ -2300,13 +4447,54 @@ export default {
             fields: [
               // 私人图书馆标准模式：开启后所有页面与接口都要求登录，下面各项访问权限随之失效。
               // 多用户支持关闭时后端恒按必须登录处理，所以这一项不随模块隐藏，画成勾选+灰置。
-              { icon: "mdi-login-variant", key: "REQUIRE_LOGIN", label: "settings.require_login", type: "checkbox", al: ["必须登录", "私人图书馆", "需登录", "login required"], forceOnModuleOff: "multiuser" },
-              { icon: "mdi-read", key: "ALLOW_GUEST_READ", label: "settings.allow_guest_read", type: "checkbox", lockOn: "REQUIRE_LOGIN", module: "multiuser" },
-              { icon: "mdi-download", key: "ALLOW_GUEST_DOWNLOAD", label: "settings.allow_guest_download", type: "checkbox", lockOn: "REQUIRE_LOGIN", module: "multiuser" },
-              { icon: "mdi-upload", key: "ALLOW_GUEST_UPLOAD", label: "settings.allow_guest_upload", type: "checkbox", lockOn: "REQUIRE_LOGIN", module: "multiuser" },
-              { icon: "mdi-send", key: "ALLOW_GUEST_PUSH", label: "settings.allow_guest_push", type: "checkbox", lockOn: "REQUIRE_LOGIN", module: "multiuser" },
+              {
+                icon: "mdi-login-variant",
+                key: "REQUIRE_LOGIN",
+                label: "settings.require_login",
+                type: "checkbox",
+                al: ["必须登录", "私人图书馆", "需登录", "login required"],
+                forceOnModuleOff: "multiuser",
+              },
+              {
+                icon: "mdi-read",
+                key: "ALLOW_GUEST_READ",
+                label: "settings.allow_guest_read",
+                type: "checkbox",
+                lockOn: "REQUIRE_LOGIN",
+                module: "multiuser",
+              },
+              {
+                icon: "mdi-download",
+                key: "ALLOW_GUEST_DOWNLOAD",
+                label: "settings.allow_guest_download",
+                type: "checkbox",
+                lockOn: "REQUIRE_LOGIN",
+                module: "multiuser",
+              },
+              {
+                icon: "mdi-upload",
+                key: "ALLOW_GUEST_UPLOAD",
+                label: "settings.allow_guest_upload",
+                type: "checkbox",
+                lockOn: "REQUIRE_LOGIN",
+                module: "multiuser",
+              },
+              {
+                icon: "mdi-send",
+                key: "ALLOW_GUEST_PUSH",
+                label: "settings.allow_guest_push",
+                type: "checkbox",
+                lockOn: "REQUIRE_LOGIN",
+                module: "multiuser",
+              },
               // 分享链接属于共享阅读模块：模块关闭时入口与设置一起隐藏
-              { icon: "mdi-link-variant", key: "ENABLE_SHARE_LINK", label: "settings.allow_share_link", type: "checkbox", module: "shared_reading" },
+              {
+                icon: "mdi-link-variant",
+                key: "ENABLE_SHARE_LINK",
+                label: "settings.allow_share_link",
+                type: "checkbox",
+                module: "shared_reading",
+              },
             ],
             groups: [
               {
@@ -2315,7 +4503,12 @@ export default {
                 label: "settings.enable_guest_download_quota",
                 lockOn: "REQUIRE_LOGIN",
                 fields: [
-                  { icon: "mdi-counter", key: "GUEST_DOWNLOAD_QUOTA", label: "settings.guest_download_quota", type: "number" },
+                  {
+                    icon: "mdi-counter",
+                    key: "GUEST_DOWNLOAD_QUOTA",
+                    label: "settings.guest_download_quota",
+                    type: "number",
+                  },
                 ],
               },
             ],
@@ -2387,7 +4580,7 @@ export default {
                     key: "ENABLE_AUTO_NEW_USER_APPROVAL",
                     label: "settings.enable_auto_new_user_approval",
                     type: "checkbox",
-                  }
+                  },
                 ],
               },
             ],
@@ -2423,7 +4616,7 @@ export default {
                     key: "GLOBAL_DOWNLOAD_QUOTA",
                     label: "settings.global_download_quota",
                     type: "number",
-                  }
+                  },
                 ],
               },
             ],
@@ -2438,13 +4631,48 @@ export default {
             // 逐项勾选新注册用户的默认权限（对应 Reader.permission 的权限位），
             // 例如只勾「阅读 + 下载」即可让新用户只能看和下载、不能编辑删除。
             fields: [
-              { icon: "mdi-login", key: "NEW_USER_PERMISSION_LOGIN", label: "settings.new_user_permission_login", type: "checkbox" },
-              { icon: "mdi-book-open-page-variant", key: "NEW_USER_PERMISSION_READ", label: "settings.new_user_permission_read", type: "checkbox" },
-              { icon: "mdi-download", key: "NEW_USER_PERMISSION_DOWNLOAD", label: "settings.new_user_permission_download", type: "checkbox" },
-              { icon: "mdi-upload", key: "NEW_USER_PERMISSION_UPLOAD", label: "settings.new_user_permission_upload", type: "checkbox" },
-              { icon: "mdi-pencil", key: "NEW_USER_PERMISSION_EDIT", label: "settings.new_user_permission_edit", type: "checkbox" },
-              { icon: "mdi-delete", key: "NEW_USER_PERMISSION_DELETE", label: "settings.new_user_permission_delete", type: "checkbox" },
-              { icon: "mdi-tablet-cellphone", key: "NEW_USER_PERMISSION_PUSH", label: "settings.new_user_permission_push", type: "checkbox" },
+              {
+                icon: "mdi-login",
+                key: "NEW_USER_PERMISSION_LOGIN",
+                label: "settings.new_user_permission_login",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-book-open-page-variant",
+                key: "NEW_USER_PERMISSION_READ",
+                label: "settings.new_user_permission_read",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-download",
+                key: "NEW_USER_PERMISSION_DOWNLOAD",
+                label: "settings.new_user_permission_download",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-upload",
+                key: "NEW_USER_PERMISSION_UPLOAD",
+                label: "settings.new_user_permission_upload",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-pencil",
+                key: "NEW_USER_PERMISSION_EDIT",
+                label: "settings.new_user_permission_edit",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-delete",
+                key: "NEW_USER_PERMISSION_DELETE",
+                label: "settings.new_user_permission_delete",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-tablet-cellphone",
+                key: "NEW_USER_PERMISSION_PUSH",
+                label: "settings.new_user_permission_push",
+                type: "checkbox",
+              },
             ],
           },
           {
@@ -2507,7 +4735,11 @@ export default {
             icon: "mdi-import",
             title: "settings.sec_imp_rules",
             fields: [
-              { icon: "mdi-import", key: "scan_upload_path", label: "settings.scan_upload_path" },
+              {
+                icon: "mdi-import",
+                key: "scan_upload_path",
+                label: "settings.scan_upload_path",
+              },
               {
                 icon: "mdi-folder-off-outline",
                 key: "SCAN_IGNORE_DIRS",
@@ -2564,7 +4796,7 @@ export default {
                 })),
               },
               // 小标题：把下面的目录监控和上面的单次导入规则分开（subtitle 不是真设置，
-              // 键名带连字符，不会被 ensureSettingKeysReactive 当成可保存项）
+              // 键名带连字符，不会被 ensureSettingKeysInitialized 当成可保存项）
               {
                 icon: "mdi-crosshairs-gps",
                 key: "imp-auto-heading",
@@ -2584,6 +4816,84 @@ export default {
                     key: "UPDATE_CATEGORY_WITH_FOLDER_RENAME",
                     label: "settings.update_category_with_folder_rename",
                     type: "checkbox",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            id: "imp-baidu-pan",
+            icon: "mdi-cloud-download-outline",
+            title: "settings.sec_baidu_pan",
+            desc: "settings.sec_baidu_pan_desc",
+            fields: [],
+            groups: [
+              {
+                icon: "mdi-cloud-download-outline",
+                key: "ENABLE_BAIDU_PAN_IMPORT",
+                label: "settings.enable_baidu_pan_import",
+                al: ["网盘", "百度", "百度云", "分享链接"],
+                fields: [
+                  {
+                    type: "baidu_auth",
+                    key: "baidu_pan_auth",
+                    label: "settings.baidu_pan_auth",
+                  },
+                  {
+                    icon: "mdi-swap-horizontal",
+                    key: "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
+                    label: "settings.enable_baidu_pan_auto_transfer",
+                    type: "checkbox",
+                    tips: "settings.enable_baidu_pan_auto_transfer_tips",
+                  },
+                  {
+                    icon: "mdi-cookie",
+                    key: "BAIDU_PAN_COOKIE",
+                    label: "settings.baidu_pan_cookie",
+                    type: "password",
+                    tips: "settings.baidu_pan_cookie_tips",
+                    visibleWhen: "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
+                  },
+                  {
+                    type: "action",
+                    key: "test_baidu_pan_action",
+                    icon: "mdi-shield-check",
+                    label: "settings.test_baidu_pan_login",
+                    action: "testBaiduPanLogin",
+                    visibleWhen: "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
+                  },
+                  {
+                    icon: "mdi-lan-connect",
+                    key: "NETDISK_RELAY_BASE",
+                    label: "settings.netdisk_relay_base",
+                    type: "text",
+                    tips: "settings.netdisk_relay_base_tips",
+                  },
+                  {
+                    icon: "mdi-cloud-outline",
+                    key: "NETDISK_PROVIDER",
+                    label: "settings.netdisk_provider",
+                    type: "select",
+                    items: [{ text: "百度网盘", value: "baidu" }],
+                    tips: "settings.netdisk_provider_tips",
+                  },
+                  {
+                    icon: "mdi-database",
+                    key: "BAIDU_PAN_MAX_TOTAL_MB",
+                    label: "settings.baidu_pan_max_total_mb",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-file-document-outline",
+                    key: "BAIDU_PAN_MAX_FILE_MB",
+                    label: "settings.baidu_pan_max_file_mb",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-file-multiple",
+                    key: "BAIDU_PAN_MAX_FILES",
+                    label: "settings.baidu_pan_max_files",
+                    type: "number",
                   },
                 ],
               },
@@ -2668,7 +4978,7 @@ export default {
                 icon: "mdi-speedometer",
                 key: "douban_v2_max_per_hour",
                 label: "settings.douban_v2_max_per_hour",
-              }
+              },
             ],
           },
           {
@@ -2678,6 +4988,22 @@ export default {
             special: "ai_capabilities",
             // AI 模块关闭时整个 AI 能力区块（含 MyNexus / MCP）不渲染
             module: "ai",
+          },
+          {
+            id: "svc-explore-index",
+            icon: "mdi-book-search-outline",
+            title: "settings.book_explore_index_status_title",
+            special: "book_explore_index",
+            fields: [
+              {
+                icon: "mdi-book-search-outline",
+                key: "ENABLE_BOOK_EXPLORE_INDEX",
+                label: "settings.enable_book_explore_index",
+                type: "checkbox",
+                tips: "settings.enable_book_explore_index_hint",
+                al: ["索引", "分词", "探索", "关键词", "目录", "简介"],
+              },
+            ],
           },
           {
             id: "svc-bookbarn",
@@ -2774,7 +5100,12 @@ export default {
             icon: "mdi-lock",
             title: "settings.sec_proto_net",
             fields: [
-              { icon: "mdi-home", color: "red", key: "static_host", label: "settings.cdn_domain" },
+              {
+                icon: "mdi-home",
+                color: "red",
+                key: "static_host",
+                label: "settings.cdn_domain",
+              },
               {
                 icon: "mdi-lock",
                 color: "red",
@@ -2796,6 +5127,7 @@ export default {
             icon: "mdi-email-search",
             title: "settings.email_service",
             desc: "settings.email_service_description",
+            threeCol: true,
             fields: [
               {
                 icon: "mdi-email",
@@ -2847,6 +5179,15 @@ export default {
                 ],
               },
               {
+                icon: "mdi-paperclip",
+                key: "MAIL_MAX_ATTACHMENT_MB",
+                label: "settings.mail_max_attachment_mb",
+                type: "number",
+                half: true,
+                min: 10,
+                max: 100,
+              },
+              {
                 type: "action",
                 key: "test_mail_action",
                 icon: "mdi-email",
@@ -2867,28 +5208,66 @@ export default {
                 icon: "mdi-toggle-switch",
                 label: "settings.enable_email_import",
                 fields: [
-                  { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
+                  {
+                    icon: "mdi-timer-sand",
+                    key: "EMAIL_IMPORT_POLL_INTERVAL",
+                    label: "settings.email_import_poll_interval",
+                    type: "number",
+                  },
                   {
                     icon: "mdi-file",
                     key: "EMAIL_IMPORT_EXT_WHITELIST",
                     label: "settings.email_import_ext_whitelist",
                   },
-                  { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
-                  { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
-                  { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
-                  { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
+                  {
+                    icon: "mdi-database",
+                    key: "EMAIL_IMPORT_MAX_SIZE_MB",
+                    label: "settings.email_import_max_size",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-paperclip",
+                    key: "EMAIL_IMPORT_MAX_PER_MESSAGE",
+                    label: "settings.email_import_max_per_message",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-harddisk",
+                    key: "EMAIL_IMPORT_MAX_QUARANTINE_MB",
+                    label: "settings.email_import_max_quarantine",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-calendar-remove",
+                    key: "EMAIL_IMPORT_RETENTION_DAYS",
+                    label: "settings.email_import_retention_days",
+                    type: "number",
+                  },
                   {
                     icon: "mdi-email-check",
                     key: "EMAIL_IMPORT_AFTER_PROCESS",
                     label: "settings.email_import_after_process",
                     type: "select",
                     items: [
-                      { text: this.$t("settings.email_import_after_mark_read"), value: "mark_read" },
-                      { text: this.$t("settings.email_import_after_move"), value: "move" },
-                      { text: this.$t("settings.email_import_after_keep"), value: "keep" },
+                      {
+                        text: this.$t("settings.email_import_after_mark_read"),
+                        value: "mark_read",
+                      },
+                      {
+                        text: this.$t("settings.email_import_after_move"),
+                        value: "move",
+                      },
+                      {
+                        text: this.$t("settings.email_import_after_keep"),
+                        value: "keep",
+                      },
                     ],
                   },
-                  { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
+                  {
+                    icon: "mdi-folder-move",
+                    key: "EMAIL_IMPORT_MOVE_FOLDER",
+                    label: "settings.email_import_move_folder",
+                  },
                 ],
               },
             ],
@@ -2898,8 +5277,16 @@ export default {
             icon: "mdi-email-send",
             title: "settings.sec_push_tpl",
             fields: [
-              { icon: "mdi-information", key: "push_title", label: "settings.push_title" },
-              { icon: "mdi-information", key: "push_content", label: "settings.push_content" },
+              {
+                icon: "mdi-information",
+                key: "push_title",
+                label: "settings.push_title",
+              },
+              {
+                icon: "mdi-information",
+                key: "push_content",
+                label: "settings.push_content",
+              },
               {
                 icon: "mdi-email-send",
                 key: "SEND_MAIL_FOR_NEW_BOOKS",
@@ -2985,12 +5372,6 @@ export default {
                 label: "settings.enable_toolbox_dev_mode",
                 type: "checkbox",
               },
-              {
-                icon: "mdi-storefront-outline",
-                key: "ENABLE_TOOLBOX_STORE",
-                label: "settings.enable_toolbox_store",
-                type: "checkbox",
-              },
             ],
           },
           {
@@ -2998,6 +5379,12 @@ export default {
             icon: "mdi-delete",
             title: "settings.trash_management",
             special: "trash",
+          },
+          {
+            id: "ops-export",
+            icon: "mdi-database-export-outline",
+            title: "settings.sec_ops_export",
+            special: "export",
           },
         ],
       },
@@ -3014,86 +5401,80 @@ export default {
 
       if (this.settings) {
         if (Array.isArray(this.settings["EMAIL_IMPORT_EXT_WHITELIST"])) {
-          this.$set(
-            this.settings,
-            "EMAIL_IMPORT_EXT_WHITELIST",
-            this.settings["EMAIL_IMPORT_EXT_WHITELIST"].join(", ")
-          );
+          this.settings["EMAIL_IMPORT_EXT_WHITELIST"] =
+            this.settings["EMAIL_IMPORT_EXT_WHITELIST"].join(", ");
         }
-        if (!Object.prototype.hasOwnProperty.call(this.settings, "AI_FILL_PROMPT")) {
-          this.$set(this.settings, "AI_FILL_PROMPT", "");
+        if (
+          !Object.prototype.hasOwnProperty.call(this.settings, "AI_FILL_PROMPT")
+        ) {
+          this.settings["AI_FILL_PROMPT"] = "";
         }
-        this.$set(
-          this.settings,
-          "HOMEPAGE_CONFIG",
-          normalizeHomepageConfig(this.settings["HOMEPAGE_CONFIG"])
+        this.settings["HOMEPAGE_CONFIG"] = normalizeHomepageConfig(
+          this.settings["HOMEPAGE_CONFIG"],
         );
         if (this.settings["site_language"] === "") {
-          this.$set(this.settings, "site_language", "auto");
+          this.settings["site_language"] = "auto";
         }
         // 老 auto.py 里没有这一项：空值等于「跟随站点语言」，落到 select 上会显示空白
         if (!this.settings["site_timezone"]) {
-          this.$set(this.settings, "site_timezone", "auto");
+          this.settings["site_timezone"] = "auto";
         } else if (LEGACY_TIMEZONE_VALUES[this.settings["site_timezone"]]) {
-          this.$set(
-            this.settings,
-            "site_timezone",
-            LEGACY_TIMEZONE_VALUES[this.settings["site_timezone"]]
-          );
+          this.settings["site_timezone"] =
+            LEGACY_TIMEZONE_VALUES[this.settings["site_timezone"]];
         }
         this.ensureTimezoneOptionVisible();
         // 老配置没有 PDF_READER 时按默认 MyReader 补齐，保证 select 有值且可编辑
         if (!this.settings["PDF_READER"]) {
-          this.$set(this.settings, "PDF_READER", "MyReader");
+          this.settings["PDF_READER"] = "MyReader";
         }
         if (
           !("site_icon" in this.settings) ||
           this.settings["site_icon"] === ""
         ) {
-          this.$set(this.settings, "site_icon", "favicon_0");
+          this.settings["site_icon"] = "favicon_0";
         }
         if (!Array.isArray(this.settings["READER_MYDICTS"])) {
-          this.$set(this.settings, "READER_MYDICTS", []);
+          this.settings["READER_MYDICTS"] = [];
         }
-        for (const key of ["READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"]) {
-          if (typeof this.settings[key] !== "boolean") this.$set(this.settings, key, true);
+        for (const key of [
+          "READER_DICT_MYBOOKS_ENABLED",
+          "READER_DICT_BAIKE_ENABLED",
+        ]) {
+          if (typeof this.settings[key] !== "boolean")
+            this.settings[key] = true;
         }
         if (
           !("DEVICES" in this.settings) ||
           !Array.isArray(this.settings["DEVICES"])
         ) {
-          this.$set(this.settings, "DEVICES", []);
+          this.settings["DEVICES"] = [];
         }
         if (
           !("META_SELECTED_SOURCES" in this.settings) ||
           !Array.isArray(this.settings["META_SELECTED_SOURCES"])
         ) {
-          this.$set(
-            this.settings,
-            "META_SELECTED_SOURCES",
-            (
-              this.settings["META_ALL_SOURCES"] || [
-                "douban",
-                "baidu",
-                "google",
-                "amazon",
-                "xinhua",
-                "youshu",
-                "ujxsw"
-              ]
-            ).slice()
-          );
+          this.settings["META_SELECTED_SOURCES"] = (
+            this.settings["META_ALL_SOURCES"] || [
+              "douban",
+              "baidu",
+              "google",
+              "amazon",
+              "xinhua",
+              "youshu",
+              "ujxsw",
+            ]
+          ).slice();
         }
         if (process.client && this.settings["MAX_UPLOAD_SIZE"] !== "") {
           localStorage.setItem(
             "max_upload_size",
-            this.settings["MAX_UPLOAD_SIZE"]
+            this.settings["MAX_UPLOAD_SIZE"],
           );
         }
         if (process.client && this.settings["CHUNK_UPLOAD_SIZE"] !== "") {
           localStorage.setItem(
             "chunk_upload_size",
-            this.settings["CHUNK_UPLOAD_SIZE"]
+            this.settings["CHUNK_UPLOAD_SIZE"],
           );
         }
         var m = {};
@@ -3109,7 +5490,7 @@ export default {
           ele.link = m[ele.value] ? m[ele.value].link : "";
         });
 
-        this.ensureSettingKeysReactive();
+        this.ensureSettingKeysInitialized();
         this.bookNavList = this.parseBookNav(this.settings["BOOK_NAV"] || "");
         this.snapshot = JSON.parse(JSON.stringify(this.settings));
         this.bookNavSnapshot = JSON.parse(JSON.stringify(this.bookNavList));
@@ -3119,6 +5500,7 @@ export default {
   },
   data: () => ({
     combo_input: "",
+    metaSourceMenuOpen: false,
     sns: {},
     sns_items: [],
     settings: {},
@@ -3159,13 +5541,20 @@ export default {
     ],
     trashSizes: { trash: 0, upload: 0 },
     trashSizeTexts: { trash: "", upload: "" },
+    exportFormat: "xlsx",
+    exporting: false,
+    exportError: "",
+    exportRevokeTimer: null,
+    exportObjectUrl: null,
     trashLoading: false,
     trashConfirmDialog: false,
     saveConfirmDialog: false,
     saveSeq: 0,
     saving: false,
     saveQueued: false,
+    activeSavePromise: null,
     mailTestLoading: false,
+    baiduPanTestLoading: false,
     passwordVisible: {},
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
@@ -3218,7 +5607,7 @@ export default {
             (s) =>
               (s.fields && s.fields.length) ||
               (s.groups && s.groups.length) ||
-              s.special
+              s.special,
           ),
       }));
     },
@@ -3241,7 +5630,11 @@ export default {
           n++;
         }
       });
-      if (JSON.stringify(this.bookNavSnapshot) !== JSON.stringify(this.bookNavList)) n++;
+      if (
+        JSON.stringify(this.bookNavSnapshot) !==
+        JSON.stringify(this.bookNavList)
+      )
+        n++;
       return n;
     },
     // 未保存项按页面出现顺序排列，供顶栏 chip / 保存栏状态逐项跳转。
@@ -3312,7 +5705,8 @@ export default {
       // BookNavEditor 改的是 bookNavList，settings.BOOK_NAV 要到保存时才序列化回去，
       // 所以分类编辑不体现在上面的 key 对比里，单独补到「书籍分类」卡片
       if (
-        JSON.stringify(this.bookNavSnapshot) !== JSON.stringify(this.bookNavList) &&
+        JSON.stringify(this.bookNavSnapshot) !==
+          JSON.stringify(this.bookNavList) &&
         !seen["BOOK_NAV"]
       ) {
         const nav = this.flatIndex.find((r) => r.key === "BOOK_NAV");
@@ -3326,7 +5720,7 @@ export default {
       });
       items.sort(
         (a, b) =>
-          (order[a.gid + "/" + a.sid] || 0) - (order[b.gid + "/" + b.sid] || 0)
+          (order[a.gid + "/" + a.sid] || 0) - (order[b.gid + "/" + b.sid] || 0),
       );
       return items;
     },
@@ -3365,19 +5759,20 @@ export default {
                 { ...f, key: f.portKey, label: f.portLabel || f.label },
                 g.id,
                 s.id,
-                ""
+                "",
               );
             }
           });
           (s.groups || []).forEach((grp) => {
             push(grp, g.id, s.id, "");
             (grp.fields || []).forEach((f) =>
-              push(f, g.id, s.id, this.$t(grp.label), grp.key)
+              push(f, g.id, s.id, this.$t(grp.label), grp.key),
             );
           });
         });
       });
       SPECIAL_BLOCKS.forEach((b) => {
+        if (idx.some((entry) => entry.key === b.key)) return;
         if (!this.moduleOn(b.module)) return;
         // 模块关闭时其所在区块可能不在 pathOf 里，别拼出 "undefined / ..."
         if (!pathOf[b.gid + "/" + b.sid]) return;
@@ -3411,7 +5806,8 @@ export default {
         for (let i = 0; i < tokens.length; i++) {
           const t = tokens[i];
           let best = aliasSets[i][r.key] || 0;
-          if (label.indexOf(t) >= 0) best = Math.max(best, t.length >= 2 ? 76 : 55);
+          if (label.indexOf(t) >= 0)
+            best = Math.max(best, t.length >= 2 ? 76 : 55);
           if (key.indexOf(t) >= 0) best = Math.max(best, 60);
           if (aliasText.indexOf(t) >= 0) best = Math.max(best, 64);
           if (scope.indexOf(t) >= 0) best = Math.max(best, 50);
@@ -3434,7 +5830,7 @@ export default {
         return this.settings["THUMB_CACHE"] !== false;
       },
       set(value) {
-        this.$set(this.settings, "THUMB_CACHE", value);
+        this.settings["THUMB_CACHE"] = value;
       },
     },
     cacheMaxMb: {
@@ -3442,7 +5838,7 @@ export default {
         return Number(this.settings["CACHE_MAX_MB"]) || 200;
       },
       set(value) {
-        this.$set(this.settings, "CACHE_MAX_MB", value);
+        this.settings["CACHE_MAX_MB"] = value;
       },
     },
     cacheSizeItems() {
@@ -3453,27 +5849,33 @@ export default {
         return this.settings["PERFORMANCE_MODE"] === "lite";
       },
       set(value) {
-        this.$set(this.settings, "PERFORMANCE_MODE", value ? "lite" : "normal");
+        this.settings["PERFORMANCE_MODE"] = value ? "lite" : "normal";
       },
     },
     urlRule() {
       return (v) => {
         if (!v) return true;
         const pattern = /^https?:\/\/.+/;
-        return pattern.test(v) || this.$t('settings.url_rule_error');
+        return pattern.test(v) || this.$t("settings.url_rule_error");
       };
     },
     modelNameRule() {
       return (v) => {
         if (!v) return true;
         const pattern = /^(?![.\-/:])[a-zA-Z0-9]+(?:[_.\-/:][a-zA-Z0-9]+)*$/;
-        return pattern.test(v) || this.$t('settings.model_name_rule_error');
+        return pattern.test(v) || this.$t("settings.model_name_rule_error");
       };
     },
     apiKeyRules() {
       return [
-        (v) => !v || /^[a-zA-Z0-9-._]*$/.test(v) || this.$t('settings.api_key_rule_error'),
-        (v) => !v || (v.length >= 16 && v.length <= 128) || this.$t('settings.api_key_length_error'),
+        (v) =>
+          !v ||
+          /^[a-zA-Z0-9-._]*$/.test(v) ||
+          this.$t("settings.api_key_rule_error"),
+        (v) =>
+          !v ||
+          (v.length >= 16 && v.length <= 128) ||
+          this.$t("settings.api_key_length_error"),
       ];
     },
     metaSourceItems() {
@@ -3485,7 +5887,7 @@ export default {
         "xinhua",
         "youshu",
         "douban_v2",
-        "ujxsw"
+        "ujxsw",
       ];
       return allSources.map((source) => ({
         text: this.$t("settings.meta_source_" + source),
@@ -3531,26 +5933,43 @@ export default {
       if (mode === 0) {
         return this.$t("settings.default_read_range_all");
       }
-      const categories = range.categories ? range.categories.split(",").filter(Boolean) : [];
+      const categories = range.categories
+        ? range.categories.split(",").filter(Boolean)
+        : [];
       const tags = range.tags ? range.tags.split(",").filter(Boolean) : [];
       const parts = [];
       if (categories.length) {
-        parts.push(this.$t("settings.default_read_range_categories_part", { value: categories.join("、") }));
+        parts.push(
+          this.$t("settings.default_read_range_categories_part", {
+            value: categories.join("、"),
+          }),
+        );
       }
       if (tags.length) {
-        parts.push(this.$t("settings.default_read_range_tags_part", { value: tags.join("、") }));
+        parts.push(
+          this.$t("settings.default_read_range_tags_part", {
+            value: tags.join("、"),
+          }),
+        );
       }
-      const list = parts.length ? parts.join("，") : this.$t("settings.default_read_range_unset");
+      const list = parts.length
+        ? parts.join("，")
+        : this.$t("settings.default_read_range_unset");
       return mode === 1
         ? this.$t("settings.default_read_range_whitelist", { list })
         : this.$t("settings.default_read_range_blacklist", { list });
+    },
+    exportFormatItems() {
+      return [
+        { text: this.$t("settings.export_format_xlsx"), value: "xlsx" },
+        { text: this.$t("settings.export_format_csv"), value: "csv" },
+      ];
     },
   },
   beforeRouteLeave(_to, _from, next) {
     if (this.dirtyCount > 0) {
       this.pendingLeave = { to: _to, next };
       this.unsavedLeaveDialog = true;
-      next(false);
       return;
     }
     next();
@@ -3564,7 +5983,10 @@ export default {
     },
     searchOpen() {
       const run = () => this.positionSegIndicator();
-      this.$nextTick(() => { run(); setTimeout(run, 260); });
+      this.$nextTick(() => {
+        run();
+        setTimeout(run, 260);
+      });
     },
   },
   mounted() {
@@ -3577,7 +5999,9 @@ export default {
       if (process.client) {
         const seg = this.$el && this.$el.querySelector(".settings-seg");
         if (seg) {
-          this._segObserver = new ResizeObserver(() => this.positionSegIndicator());
+          this._segObserver = new ResizeObserver(() =>
+            this.positionSegIndicator(),
+          );
           this._segObserver.observe(seg);
         }
       }
@@ -3590,7 +6014,7 @@ export default {
       this.$nextTick(() => this.scrollToRouteHash());
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // 页面销毁时移除settings-page类名
     if (process.client) {
       document.body.classList.remove("settings-page");
@@ -3615,9 +6039,107 @@ export default {
         clearTimeout(this._jumpTimer);
         this._jumpTimer = null;
       }
+      if (this.exportRevokeTimer) {
+        clearTimeout(this.exportRevokeTimer);
+        this.exportRevokeTimer = null;
+      }
+      if (this.exportObjectUrl) {
+        URL.revokeObjectURL(this.exportObjectUrl);
+        this.exportObjectUrl = null;
+      }
     }
   },
   methods: {
+    async exportData() {
+      if (this.exporting) return;
+      this.exporting = true;
+      this.exportError = "";
+      let serverMsg = "";
+      // 请求发出前先固定格式，避免响应回来前用户切换下拉导致 Content-Type 校验对不上
+      const format = this.exportFormat === "csv" ? "csv" : "xlsx";
+      const fallbackExt = format === "csv" ? "zip" : "xlsx";
+      const expectedType =
+        format === "csv" ? "application/zip" : "spreadsheetml";
+      try {
+        const resp = await fetch(
+          "/api/admin/export?format=" + encodeURIComponent(format),
+          { credentials: "include" },
+        );
+        if (!resp.ok) {
+          if (resp.status === 401) {
+            if (this.$store && this.$store.commit) {
+              this.$store.commit("clear_user");
+            }
+            window.location.assign(
+              "/login/?next=" +
+                encodeURIComponent(
+                  window.location.pathname + window.location.search,
+                ),
+            );
+            return;
+          }
+          if (resp.status === 409) {
+            this.exportError = this.$t("settings.export_busy");
+            return;
+          }
+          try {
+            const data = await resp.json();
+            serverMsg = (data && data.msg) || "";
+          } catch (e) {
+            serverMsg = "";
+          }
+          throw new Error("export failed");
+        }
+        const contentType = resp.headers.get("Content-Type") || "";
+        if (contentType.indexOf(expectedType) < 0) {
+          // 默认 REQUIRE_LOGIN=True 时，未登录/会话过期由 BaseHandler.prepare
+          // 以 HTTP 200 + {"err":"user.need_login"} 拦截，不会走到 401 分支
+          let data = null;
+          try {
+            data = await resp.json();
+          } catch (e) {
+            data = null;
+          }
+          if (data && data.err === "user.need_login") {
+            if (this.$store && this.$store.commit) {
+              this.$store.commit("clear_user");
+            }
+            window.location.assign(
+              "/login/?next=" +
+                encodeURIComponent(
+                  window.location.pathname + window.location.search,
+                ),
+            );
+            return;
+          }
+          serverMsg = (data && data.msg) || "";
+          throw new Error("unexpected content type: " + contentType);
+        }
+        const blob = await resp.blob();
+        const disposition = resp.headers.get("Content-Disposition") || "";
+        const match = disposition.match(/filename="?([^";]+)"?/i);
+        const filename = match ? match[1] : "mybooks_export." + fallbackExt;
+        if (this.exportRevokeTimer) clearTimeout(this.exportRevokeTimer);
+        if (this.exportObjectUrl) URL.revokeObjectURL(this.exportObjectUrl);
+        const url = URL.createObjectURL(blob);
+        this.exportObjectUrl = url;
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        this.exportRevokeTimer = setTimeout(() => {
+          URL.revokeObjectURL(url);
+          this.exportObjectUrl = null;
+          this.exportRevokeTimer = null;
+        }, 10000);
+      } catch (e) {
+        this.exportError = serverMsg || this.$t("settings.export_failed");
+      } finally {
+        this.exporting = false;
+      }
+    },
     // 网站图标下拉的预览地址。favicon_0 表示「沿用当前图标」，要展示站点此刻真正
     // 生效的 /logo/favicon.ico（保存其它图标时它会被覆盖），因此带时间戳绕过缓存；
     // 其余选项展示随附的 favicon_N.ico / favicon_N.png。
@@ -3650,17 +6172,17 @@ export default {
     },
     onCheckboxChange(f, value) {
       if (this.isFieldDisabled(f)) return;
-      this.$set(this.settings, f.key, value);
+      this.settings[f.key] = value;
     },
     onSelectChange(f, value) {
-      this.$set(this.settings, f.key, value);
+      this.settings[f.key] = value;
       // EPUB 阅读器切到 MyReader 时，PDF 阅读器跟随切换；之后用户仍可单独改回默认
       if (f.key === "EPUB_VIEWER" && value === "MyReader") {
-        this.$set(this.settings, "PDF_READER", "MyReader");
+        this.settings["PDF_READER"] = "MyReader";
       }
     },
     togglePasswordVisible(key) {
-      this.$set(this.passwordVisible, key, !this.passwordVisible[key]);
+      this.passwordVisible[key] = !this.passwordVisible[key];
     },
     // 模块是否开启。未登记 / 未传 id 一律返回 true（与后端 modules.py 兜底一致），
     // 避免把 module 标签写错成未登记 id 时整块设置凭空消失且再也改不回来。
@@ -3680,15 +6202,21 @@ export default {
     },
     isCheckboxOptionLocked(f, opt) {
       if (!opt) return false;
-      if (opt.requires && this.settings && !this.settings[opt.requires]) return true;
+      if (opt.requires && this.settings && !this.settings[opt.requires])
+        return true;
       // 选项标注了 module 时，模块关闭也算锁定：它仍留在 f.items 里，保存时会补回，
       // 不会因为「关闭期间动过侧边栏」把原来的勾选永久删掉。
       return !this.moduleOn(opt.module);
     },
     checkboxListInputValue(f) {
-      const stored = Array.isArray(this.settings[f.key]) ? this.settings[f.key] : [];
+      const stored = Array.isArray(this.settings[f.key])
+        ? this.settings[f.key]
+        : [];
       return stored.filter(
-        (value) => !(f.items || []).some((opt) => opt.value === value && this.isCheckboxOptionLocked(f, opt))
+        (value) =>
+          !(f.items || []).some(
+            (opt) => opt.value === value && this.isCheckboxOptionLocked(f, opt),
+          ),
       );
     },
     onCheckboxListChange(f, value) {
@@ -3699,26 +6227,30 @@ export default {
       // SIDEBAR_ITEMS 的空数组历史上表示「全部显示」，全不勾选时写 emptyValue 哨兵，
       // 让「全部隐藏」也能保存生效，同时不影响旧配置的空数组语义。
       const sentinel = f.emptyValue;
-      const emitted = (Array.isArray(value) ? value : []).filter((item) => item !== sentinel);
-      const stored = Array.isArray(this.settings[f.key]) ? this.settings[f.key] : [];
+      const emitted = (Array.isArray(value) ? value : []).filter(
+        (item) => item !== sentinel,
+      );
+      const stored = Array.isArray(this.settings[f.key])
+        ? this.settings[f.key]
+        : [];
       const locked = stored.filter(
-        (item) => item !== sentinel && (f.items || []).some((opt) => opt.value === item && this.isCheckboxOptionLocked(f, opt))
+        (item) =>
+          item !== sentinel &&
+          (f.items || []).some(
+            (opt) => opt.value === item && this.isCheckboxOptionLocked(f, opt),
+          ),
       );
       const missing = locked.filter((item) => emitted.indexOf(item) < 0);
       let next = emitted.concat(missing);
       if (sentinel && next.length === 0) next = [sentinel];
-      this.$set(this.settings, f.key, next);
+      this.settings[f.key] = next;
     },
-    // rsp.settings 里没有的 key 拿不到响应式 getter（服务端 CONF 没给默认值的项，
-    // 如 ENABLE_BOOKS_TYPE_CONVERT_DIRECT、微信的 SOCIAL_AUTH_*_KEY/_SECRET）。
-    // Vue 2 下 v-model 的普通赋值不走 setter，dirtyCount 不会重算，「保存设置」就一直是
-    // 禁用态、离开守卫也不提示——单改这一项会被静默丢弃。这里按字段类型补默认值并 $set，
-    // 让它与其它项一样可以被单独修改和计数。
-    ensureSettingKeysReactive() {
+    // 服务端 CONF 未提供默认值的字段仍需有明确初始值，避免表单和保存快照比较 undefined。
+    ensureSettingKeysInitialized() {
       const seed = (key, type) => {
         if (!key || key in this.settings) return;
-        if (type === "checkbox") this.$set(this.settings, key, false);
-        else if (SETTING_TEXT_TYPES.indexOf(type) >= 0) this.$set(this.settings, key, "");
+        if (type === "checkbox") this.settings[key] = false;
+        else if (SETTING_TEXT_TYPES.indexOf(type) >= 0) this.settings[key] = "";
       };
       this.groups.forEach((g) => {
         g.sections.forEach((s) => {
@@ -3750,7 +6282,7 @@ export default {
         });
       });
       if (field && !field.items.some((item) => item.value === value)) {
-        this.$set(field, "items", field.items.concat([{ text: value, value }]));
+        field.items = field.items.concat([{ text: value, value }]);
       }
     },
     // 全局 AppHeader 由 store.nav 的 v-if 控制渲染，可能晚于本页 mounted；出现后按其真实高度校准吸顶偏移
@@ -3770,14 +6302,17 @@ export default {
           this._barWatcher = null;
         }
       });
-      this._barWatcher.observe(document.body, { childList: true, subtree: true });
+      this._barWatcher.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
     },
     updateBarOffset() {
       const header = document.querySelector(".v-app-bar");
       const bottom = header ? header.getBoundingClientRect().bottom : 56;
       document.documentElement.style.setProperty(
         "--settings-bar-top",
-        Math.max(48, Math.round(bottom)) + "px"
+        Math.max(48, Math.round(bottom)) + "px",
       );
     },
     // 关闭/刷新标签页前的未保存提示（浏览器只允许展示原生文案，无法本地化）
@@ -3789,7 +6324,8 @@ export default {
     },
     // 入参保留分组 id（调用侧 groupAccent(g.id) 不变），色值当前统一取站点主色 accent
     groupAccent(_id) {
-      const ap = this.$store && this.$store.state && this.$store.state.appearance;
+      const ap =
+        this.$store && this.$store.state && this.$store.state.appearance;
       const a = ap && ap.accent;
       return isHexColor(a) ? a.toLowerCase() : DEFAULT_ACCENT;
     },
@@ -3821,7 +6357,10 @@ export default {
         return;
       }
       for (const b of btns) {
-        if (b.classList.contains("is-active")) { target = b; break; }
+        if (b.classList.contains("is-active")) {
+          target = b;
+          break;
+        }
       }
       if (!target) target = btns[0];
       ind.style.opacity = "1";
@@ -3860,7 +6399,7 @@ export default {
       this.forceCacheSize = r.key === "CACHE_MAX_MB";
       if (r.parentKey) {
         // 只做视图层展开：写真实 settings 会静默开启 INVITE_MODE 等父开关并计入未保存数
-        this.$set(this.forceOpen, r.parentKey, true);
+        this.forceOpen[r.parentKey] = true;
       }
       if (!process.client) return;
       this.$nextTick(() => {
@@ -3919,19 +6458,23 @@ export default {
       this.savingDefaultReadRange = true;
       this.$backend("/admin/settings", {
         method: "POST",
-        body: JSON.stringify({DEFAULT_READ_RANGE: defaultReadRange }),
-      }).then((rsp) => {
-        if (rsp.err !== "ok") {
-          this.$alert("error", rsp.msg || this.$t("settings.save_error"));
-          return;
-        }
-        this.$set(this.settings, "DEFAULT_READ_RANGE", defaultReadRange);
-        this.$set(this.snapshot, "DEFAULT_READ_RANGE", JSON.parse(JSON.stringify(defaultReadRange)));
-        this.$refs.defaultReadRangeDialog.close();
-        this.$alert("success", rsp.msg || this.$t("settings.save_success"));
-      }).finally(() => {
-        this.savingDefaultReadRange = false;
-      });
+        body: JSON.stringify({ DEFAULT_READ_RANGE: defaultReadRange }),
+      })
+        .then((rsp) => {
+          if (rsp.err !== "ok") {
+            this.$alert("error", rsp.msg || this.$t("settings.save_error"));
+            return;
+          }
+          this.settings["DEFAULT_READ_RANGE"] = defaultReadRange;
+          this.snapshot["DEFAULT_READ_RANGE"] = JSON.parse(
+            JSON.stringify(defaultReadRange),
+          );
+          this.$refs.defaultReadRangeDialog.close();
+          this.$alert("success", rsp.msg || this.$t("settings.save_success"));
+        })
+        .finally(() => {
+          this.savingDefaultReadRange = false;
+        });
     },
     async loadThanksTo() {
       try {
@@ -3971,16 +6514,17 @@ export default {
     applyModuleSettings(values) {
       if (!this.settingsLoaded) return;
       Object.keys(MODULE_SETTING_KEYS).forEach((id) => {
-        this.$set(this.settings, MODULE_SETTING_KEYS[id], values[id] !== false);
+        this.settings[MODULE_SETTING_KEYS[id]] = values[id] !== false;
       });
       this.moduleDialog = false;
       this.saveSettings();
     },
-    saveSettings: function () {
+    saveSettings: function (saveOptions) {
+      const silent = !!(saveOptions && saveOptions.silent);
       if (this.saving) {
         // 保存期间的新修改不能静默丢弃：当前请求结束后用最新状态再保存一次。
         this.saveQueued = true;
-        return;
+        return this.activeSavePromise || Promise.resolve(false);
       }
       const ignoreProblems = this.scanIgnoreDirProblems;
       if (ignoreProblems.invalid.length > 0) {
@@ -3988,27 +6532,27 @@ export default {
           "error",
           this.$t("settings.scan_ignore_dirs_invalid_names", {
             names: ignoreProblems.invalid.join("、"),
-          })
+          }),
         );
-        return;
+        return Promise.resolve(false);
       }
       if (ignoreProblems.duplicates.length > 0) {
         this.$alert(
           "error",
           this.$t("settings.scan_ignore_dirs_duplicate", {
             names: ignoreProblems.duplicates.join("、"),
-          })
+          }),
         );
-        return;
+        return Promise.resolve(false);
       }
       if (this.bookNavDuplicateNames.length > 0) {
         this.$alert(
           "error",
           this.$t("settings.book_nav_duplicate_error", {
             names: this.bookNavDuplicateNames.join("、"),
-          })
+          }),
         );
-        return;
+        return Promise.resolve(false);
       }
       // 规范化只作用于提交副本：BOOK_NAV 的 parse→serialize 往返不恒等，
       // 若先改写 live settings，保存失败会留下用户没动过的假 diff 且无自愈出口
@@ -4022,17 +6566,21 @@ export default {
         .map((name) => (name || "").trim())
         .filter(Boolean);
       if (typeof payload["EMAIL_IMPORT_EXT_WHITELIST"] === "string") {
-        payload["EMAIL_IMPORT_EXT_WHITELIST"] = payload["EMAIL_IMPORT_EXT_WHITELIST"]
+        payload["EMAIL_IMPORT_EXT_WHITELIST"] = payload[
+          "EMAIL_IMPORT_EXT_WHITELIST"
+        ]
           .split(/[,;\s]+/)
           .map((ext) => ext.trim().toLowerCase())
           .filter(Boolean);
       }
       // showToken is view state only; the server drops incomplete entries.
-      payload["READER_MYDICTS"] = (payload["READER_MYDICTS"] || []).map((dict) => {
-        const entry = { ...dict };
-        delete entry.showToken;
-        return entry;
-      });
+      payload["READER_MYDICTS"] = (payload["READER_MYDICTS"] || []).map(
+        (dict) => {
+          const entry = { ...dict };
+          delete entry.showToken;
+          return entry;
+        },
+      );
 
       if (payload["site_language"] === "") {
         payload["site_language"] = "auto";
@@ -4061,153 +6609,179 @@ export default {
       };
       const saveSeq = ++this.saveSeq;
       this.saving = true;
-      this.$backend("/admin/settings", {
+      const request = this.$backend("/admin/settings", {
         method: "POST",
         body: JSON.stringify(payload),
-      }).then((rsp) => {
-        if (saveSeq !== this.saveSeq) {
-          // 连续保存时旧响应不能覆盖后来请求的 live/snapshot。
-          return;
-        }
-        if (rsp.err != "ok") {
-          this.$alert("error", rsp.msg || this.$t("settings.save_error"));
-          return;
-        }
-        // 服务端会按模块状态写入安全默认值 / 恢复主功能开关；把这些键同步回本地，
-        // 否则同一页面再次保存会把关闭前的旧值写回去（尤其是关闭模块后重新开启）。
-        const effectKeys = new Set();
-        Object.values(this.moduleSwitches.off || {}).forEach((switches) => {
-          Object.keys(switches).forEach((key) => effectKeys.add(key));
-        });
-        Object.values(this.moduleSwitches.on || {}).forEach((switches) => {
-          Object.keys(switches).forEach((key) => effectKeys.add(key));
-        });
-        Object.values(MODULE_SETTING_KEYS).forEach((key) => effectKeys.add(key));
-        const serverSettings = rsp.rsp || {};
-        effectKeys.forEach((key) => {
-          if (key in serverSettings) {
-            // 请求期间被改过的键保留用户新值；快照始终记录服务器确认值。
-            if (JSON.stringify(this.settings[key]) === JSON.stringify(payload[key])) {
-              this.$set(this.settings, key, serverSettings[key]);
-            }
-            savedSnapshot[key] = serverSettings[key];
+      })
+        .then((rsp) => {
+          if (saveSeq !== this.saveSeq) {
+            // 连续保存时旧响应不能覆盖后来请求的 live/snapshot。
+            return false;
           }
-        });
-        // 首页书单数量由服务端夹到 1..12：回写确认值并记入快照，避免页面停在
-        // 未生效的输入（例如旧缓存页提交了 99）。请求期间改过则保留用户新值。
-        if ("HOMEPAGE_BOOKLIST_COUNT" in serverSettings) {
-          // 本页没改过时 payload 不提交该键（见 saveSettings），比较基准回退到
-          // 加载/上次保存值；请求期间的新编辑不会被旧响应覆盖。
-          const countBase =
-            "HOMEPAGE_BOOKLIST_COUNT" in payload
-              ? payload["HOMEPAGE_BOOKLIST_COUNT"]
-              : this.snapshot["HOMEPAGE_BOOKLIST_COUNT"];
-          if (
-            JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
-            JSON.stringify(countBase)
-          ) {
-            this.$set(
-              this.settings,
-              "HOMEPAGE_BOOKLIST_COUNT",
-              serverSettings["HOMEPAGE_BOOKLIST_COUNT"]
-            );
+          if (rsp.err != "ok") {
+            this.$alert("error", rsp.msg || this.$t("settings.save_error"));
+            return false;
           }
-          savedSnapshot["HOMEPAGE_BOOKLIST_COUNT"] =
-            serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
-        }
-        this.$store.commit("refresh_sys");
-        // 服务端确认后才把规范化结果落到本地状态与 localStorage；
-        // 请求期间的新编辑不覆盖，留给 saveQueued 的下一轮保存。
-        if (
-          JSON.stringify(this.settings["BOOK_NAV"]) === pendingLive.BOOK_NAV
-        ) {
-          this.settings["BOOK_NAV"] = payload["BOOK_NAV"];
-        }
-        if (
-          JSON.stringify(this.settings["SCAN_IGNORE_DIRS"]) ===
-          pendingLive.SCAN_IGNORE_DIRS
-        ) {
-          this.settings["SCAN_IGNORE_DIRS"] = payload["SCAN_IGNORE_DIRS"];
-        }
-        if (
-          JSON.stringify(this.settings["READER_MYDICTS"]) ===
-          pendingLive.READER_MYDICTS
-        ) {
-          this.settings["READER_MYDICTS"] = payload["READER_MYDICTS"];
-        }
-        if (
-          JSON.stringify(this.settings["site_language"]) ===
-          pendingLive.site_language
-        ) {
-          this.settings["site_language"] = payload["site_language"];
-          if (typeof this.$applyLocale === "function") {
-            const storeUser = this.$store.state.user || {};
-            this.$applyLocale(
-              resolveLocale({
-                userLanguage: storeUser.language,
-                siteLanguage: this.settings["site_language"],
-              })
-            ).catch(() => {});
-          }
-        }
-        if (process.client) {
-          // localStorage 只写服务器已确认的提交值，避免把未保存编辑写进去。
-          if (savedSnapshot["MAX_UPLOAD_SIZE"] !== "") {
-            localStorage.setItem(
-              "max_upload_size",
-              savedSnapshot["MAX_UPLOAD_SIZE"]
-            );
-          }
-
-          if (savedSnapshot["CHUNK_UPLOAD_SIZE"] !== "") {
-            localStorage.setItem(
-              "chunk_upload_size",
-              savedSnapshot["CHUNK_UPLOAD_SIZE"]
-            );
-          }
-
-          localStorage.setItem("indexPage", savedSnapshot["INDEX_PAGE_TYPE"]);
-          localStorage.setItem("aiEnabled", savedSnapshot["AI_ENABLED"]);
-          localStorage.setItem(
-            "defaultPageSize",
-            savedSnapshot["DEFAULT_PAGE_SIZE"]
+          // 服务端会按模块状态写入安全默认值 / 恢复主功能开关；把这些键同步回本地，
+          // 否则同一页面再次保存会把关闭前的旧值写回去（尤其是关闭模块后重新开启）。
+          const effectKeys = new Set();
+          Object.values(this.moduleSwitches.off || {}).forEach((switches) => {
+            Object.keys(switches).forEach((key) => effectKeys.add(key));
+          });
+          Object.values(this.moduleSwitches.on || {}).forEach((switches) => {
+            Object.keys(switches).forEach((key) => effectKeys.add(key));
+          });
+          Object.values(MODULE_SETTING_KEYS).forEach((key) =>
+            effectKeys.add(key),
           );
-        }
-        // 白名单在 payload 里是数组、页面里是逗号字符串；保存后两边都归一到字符串，
-        // 否则 live settings 与 snapshot 类型不一致，会永久显示「有未保存修改」。
-        // 若请求期间用户又改了输入框，不能把新编辑覆盖回旧提交值，只更新快照。
-        if (Array.isArray(payload["EMAIL_IMPORT_EXT_WHITELIST"])) {
-          const serverWhitelist = Array.isArray(
-            serverSettings["EMAIL_IMPORT_EXT_WHITELIST"]
-          )
-            ? serverSettings["EMAIL_IMPORT_EXT_WHITELIST"]
-            : payload["EMAIL_IMPORT_EXT_WHITELIST"];
-          const whitelistText = serverWhitelist.join(", ");
-          if (
-            pendingWhitelistText !== null &&
-            this.settings["EMAIL_IMPORT_EXT_WHITELIST"] === pendingWhitelistText
-          ) {
-            this.$set(this.settings, "EMAIL_IMPORT_EXT_WHITELIST", whitelistText);
+          const serverSettings = rsp.rsp || {};
+          effectKeys.forEach((key) => {
+            if (key in serverSettings) {
+              // 请求期间被改过的键保留用户新值；快照始终记录服务器确认值。
+              if (
+                JSON.stringify(this.settings[key]) ===
+                JSON.stringify(payload[key])
+              ) {
+                this.settings[key] = serverSettings[key];
+              }
+              savedSnapshot[key] = serverSettings[key];
+            }
+          });
+          // 首页书单数量由服务端夹到 1..12：回写确认值并记入快照，避免页面停在
+          // 未生效的输入（例如旧缓存页提交了 99）。请求期间改过则保留用户新值。
+          if ("HOMEPAGE_BOOKLIST_COUNT" in serverSettings) {
+            // 本页没改过时 payload 不提交该键（见 saveSettings），比较基准回退到
+            // 加载/上次保存值；请求期间的新编辑不会被旧响应覆盖。
+            const countBase =
+              "HOMEPAGE_BOOKLIST_COUNT" in payload
+                ? payload["HOMEPAGE_BOOKLIST_COUNT"]
+                : this.snapshot["HOMEPAGE_BOOKLIST_COUNT"];
+            if (
+              JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
+              JSON.stringify(countBase)
+            ) {
+              this.settings["HOMEPAGE_BOOKLIST_COUNT"] =
+                serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
+            }
+            savedSnapshot["HOMEPAGE_BOOKLIST_COUNT"] =
+              serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
           }
-          savedSnapshot["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
-        }
-        this.snapshot = savedSnapshot;
-        this.bookNavSnapshot = savedNav;
-        // 全部保存后游标归零，下次产生未保存项时从第一项开始跳
-        this.dirtyJumpKey = "";
-        this.forceLiteGroups = false;
-        this.forceCacheSize = false;
-        this.$alert("success", rsp.msg || this.$t("settings.save_success"));
-      }).catch((err) => {
-        const text = typeof err === "string" ? err : (err && err.message);
-        this.$alert("error", text || this.$t("settings.save_error"));
-      }).finally(() => {
-        this.saving = false;
-        if (this.saveQueued) {
-          this.saveQueued = false;
-          this.$nextTick(() => this.saveSettings());
-        }
-      });
+          this.$store.commit("refresh_sys");
+          // 服务端确认后才把规范化结果落到本地状态与 localStorage；
+          // 请求期间的新编辑不覆盖，留给 saveQueued 的下一轮保存。
+          if (
+            JSON.stringify(this.settings["BOOK_NAV"]) === pendingLive.BOOK_NAV
+          ) {
+            this.settings["BOOK_NAV"] = payload["BOOK_NAV"];
+          }
+          if (
+            JSON.stringify(this.settings["SCAN_IGNORE_DIRS"]) ===
+            pendingLive.SCAN_IGNORE_DIRS
+          ) {
+            this.settings["SCAN_IGNORE_DIRS"] = payload["SCAN_IGNORE_DIRS"];
+          }
+          if (
+            JSON.stringify(this.settings["READER_MYDICTS"]) ===
+            pendingLive.READER_MYDICTS
+          ) {
+            this.settings["READER_MYDICTS"] = payload["READER_MYDICTS"];
+          }
+          if (
+            JSON.stringify(this.settings["site_language"]) ===
+            pendingLive.site_language
+          ) {
+            this.settings["site_language"] = payload["site_language"];
+            if (typeof this.$applyLocale === "function") {
+              const storeUser = this.$store.state.user || {};
+              this.$applyLocale(
+                resolveLocale({
+                  userLanguage: storeUser.language,
+                  siteLanguage: this.settings["site_language"],
+                }),
+              ).catch(() => {});
+            }
+          }
+          if (process.client) {
+            // localStorage 只写服务器已确认的提交值，避免把未保存编辑写进去。
+            if (savedSnapshot["MAX_UPLOAD_SIZE"] !== "") {
+              localStorage.setItem(
+                "max_upload_size",
+                savedSnapshot["MAX_UPLOAD_SIZE"],
+              );
+            }
+
+            if (savedSnapshot["CHUNK_UPLOAD_SIZE"] !== "") {
+              localStorage.setItem(
+                "chunk_upload_size",
+                savedSnapshot["CHUNK_UPLOAD_SIZE"],
+              );
+            }
+
+            localStorage.setItem("indexPage", savedSnapshot["INDEX_PAGE_TYPE"]);
+            localStorage.setItem("aiEnabled", savedSnapshot["AI_ENABLED"]);
+            localStorage.setItem(
+              "defaultPageSize",
+              savedSnapshot["DEFAULT_PAGE_SIZE"],
+            );
+          }
+          // 白名单在 payload 里是数组、页面里是逗号字符串；保存后两边都归一到字符串，
+          // 否则 live settings 与 snapshot 类型不一致，会永久显示「有未保存修改」。
+          // 若请求期间用户又改了输入框，不能把新编辑覆盖回旧提交值，只更新快照。
+          if (Array.isArray(payload["EMAIL_IMPORT_EXT_WHITELIST"])) {
+            const serverWhitelist = Array.isArray(
+              serverSettings["EMAIL_IMPORT_EXT_WHITELIST"],
+            )
+              ? serverSettings["EMAIL_IMPORT_EXT_WHITELIST"]
+              : payload["EMAIL_IMPORT_EXT_WHITELIST"];
+            const whitelistText = serverWhitelist.join(", ");
+            if (
+              pendingWhitelistText !== null &&
+              this.settings["EMAIL_IMPORT_EXT_WHITELIST"] ===
+                pendingWhitelistText
+            ) {
+              this.settings["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
+            }
+            savedSnapshot["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
+          }
+          this.snapshot = savedSnapshot;
+          this.bookNavSnapshot = savedNav;
+          // 全部保存后游标归零，下次产生未保存项时从第一项开始跳
+          this.dirtyJumpKey = "";
+          this.forceLiteGroups = false;
+          this.forceCacheSize = false;
+          if (!silent) {
+            this.$alert("success", rsp.msg || this.$t("settings.save_success"));
+          }
+          const exploreStatus = this.$refs.exploreIndexStatus;
+          if (exploreStatus && exploreStatus.refresh) exploreStatus.refresh();
+          return true;
+        })
+        .catch((err) => {
+          const text = typeof err === "string" ? err : err && err.message;
+          this.$alert("error", text || this.$t("settings.save_error"));
+          return false;
+        })
+        .finally(() => {
+          if (this.activeSavePromise === request) {
+            this.activeSavePromise = null;
+          }
+          this.saving = false;
+          if (this.saveQueued) {
+            this.saveQueued = false;
+            this.$nextTick(() => this.saveSettings());
+          }
+        });
+      this.activeSavePromise = request;
+      return request;
+    },
+    async ensureExploreIndexEnabled() {
+      if (this.settings.ENABLE_BOOK_EXPLORE_INDEX !== true) return false;
+      while (this.saving && this.activeSavePromise) {
+        await this.activeSavePromise.catch(() => {});
+      }
+      if (this.snapshot && this.snapshot.ENABLE_BOOK_EXPLORE_INDEX === true) return true;
+      const saved = await this.saveSettings({ silent: true });
+      return saved === true && !!(this.snapshot && this.snapshot.ENABLE_BOOK_EXPLORE_INDEX === true);
     },
     restartServer: function () {
       this.restartConfirmDialog = false;
@@ -4217,7 +6791,10 @@ export default {
         if (rsp.err != "ok") {
           this.$alert("error", rsp.msg || this.$t("settings.restart_error"));
         } else {
-          this.$alert("success", rsp.msg || this.$t("settings.restart_success"));
+          this.$alert(
+            "success",
+            rsp.msg || this.$t("settings.restart_success"),
+          );
         }
       });
     },
@@ -4231,7 +6808,11 @@ export default {
       }
     },
     cancelLeave() {
+      const pending = this.pendingLeave;
       this.pendingLeave = null;
+      if (pending && typeof pending.next === "function") {
+        pending.next(false);
+      }
     },
     showSNSConfig: function (s) {
       var msg = `${this.$t("settings.sns_config_message", {
@@ -4350,6 +6931,65 @@ export default {
     run: function (func) {
       this[func]();
     },
+    isActionLoading(action) {
+      if (action === "testMailService") return this.mailTestLoading;
+      if (action === "testBaiduPanLogin") return this.baiduPanTestLoading;
+      return false;
+    },
+    fieldVisible(f) {
+      return (
+        !f ||
+        !f.visibleWhen ||
+        !!(this.settings && this.settings[f.visibleWhen])
+      );
+    },
+    testBaiduPanLogin() {
+      if (this.baiduPanTestLoading) {
+        return;
+      }
+      this.baiduPanTestLoading = true;
+      const cookie = (this.settings && this.settings["BAIDU_PAN_COOKIE"]) || "";
+      this.$backend("/admin/baidu_pan/test_cookie", {
+        method: "POST",
+        body: JSON.stringify({ cookie }),
+      })
+        .then((rsp) => {
+          if (rsp.err !== "ok") {
+            this.$alert(
+              "error",
+              rsp.msg || this.$t("settings.baidu_pan_test_failed"),
+            );
+            return;
+          }
+          const account = rsp.data || {};
+          const quota = this.formatBaiduPanSize(account.quota || 0);
+          const used = this.formatBaiduPanSize(account.used || 0);
+          this.$alert(
+            "success",
+            this.$t("settings.baidu_pan_test_success", {
+              used: used,
+              quota: quota,
+            }),
+          );
+        })
+        .catch(() => {
+          this.$alert("error", this.$t("settings.baidu_pan_test_failed"));
+        })
+        .finally(() => {
+          this.baiduPanTestLoading = false;
+        });
+    },
+    formatBaiduPanSize(bytes) {
+      const size = Number(bytes) || 0;
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let value = size;
+      let index = 0;
+      while (value >= 1024 && index < units.length - 1) {
+        value /= 1024;
+        index += 1;
+      }
+      return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+    },
     generateMCPToken: function () {
       // Call backend API to generate token
       this.$backend("/admin/token")
@@ -4357,7 +6997,7 @@ export default {
           if (rsp.err !== "ok") {
             this.$alert(
               "error",
-              this.$t("settings.ai_mcp_token_generate_failed")
+              this.$t("settings.ai_mcp_token_generate_failed"),
             );
           } else {
             this.settings["AI_MCP_TOKEN"] = rsp.token;
@@ -4367,9 +7007,13 @@ export default {
         .catch((_err) => {
           this.$alert(
             "error",
-            this.$t("settings.ai_mcp_token_generate_failed")
+            this.$t("settings.ai_mcp_token_generate_failed"),
           );
         });
+    },
+    onExploreIndexCleared() {
+      this.settings.ENABLE_BOOK_EXPLORE_INDEX = false;
+      if (this.snapshot) this.snapshot.ENABLE_BOOK_EXPLORE_INDEX = false;
     },
     fetchTrashSize() {
       this.trashLoading = true;
@@ -4414,15 +7058,15 @@ export default {
       if (!file) return;
 
       // 验证文件类型
-      if (file.type !== 'image/png') {
-        this.$alert("error", this.$t('settings.stamp_image_format_error'));
+      if (file.type !== "image/png") {
+        this.$alert("error", this.$t("settings.stamp_image_format_error"));
         return;
       }
 
       // 验证文件大小
       const maxSize = 128 * 1024; // 128KB
       if (file.size > maxSize) {
-        this.$alert("error", this.$t('settings.stamp_image_size_error'));
+        this.$alert("error", this.$t("settings.stamp_image_size_error"));
         return;
       }
 
@@ -4433,20 +7077,23 @@ export default {
       reader.onload = (e) => {
         img.onload = () => {
           if (img.width > 480 || img.height > 480) {
-            this.$alert("error", this.$t('settings.stamp_image_dimension_error'));
+            this.$alert(
+              "error",
+              this.$t("settings.stamp_image_dimension_error"),
+            );
             return;
           }
 
           // 验证通过，上传图片
           const formData = new FormData();
-          formData.append('file', file);
+          formData.append("file", file);
 
           this.$backend("/admin/stamp", {
             method: "POST",
             body: formData,
           }).then((rsp) => {
             if (rsp.err === "ok") {
-              this.$alert("success", this.$t('settings.stamp_upload_success'));
+              this.$alert("success", this.$t("settings.stamp_upload_success"));
               this.loadStampImage();
             } else {
               this.$alert("error", rsp.msg);
@@ -4468,36 +7115,42 @@ export default {
       const input = this.$refs.stampFileInput;
       if (input) {
         const element = Array.isArray(input) ? input[0] : input;
-        if (element && typeof element.click === 'function') {
+        if (element && typeof element.click === "function") {
           element.click();
         }
       }
     },
     resetAIFillPrompt() {
-      this.$set(this.settings, "AI_FILL_PROMPT", "");
+      this.settings["AI_FILL_PROMPT"] = "";
       this.$alert("success", this.$t("settings.ai_fill_prompt_reset_done"));
     },
     testAISettings() {
       const data = {
-        api_url: this.settings['AI_API_URL'],
-        api_key: this.settings['AI_DEEPSEEK_API_KEY'],
-        api_model: this.settings['AI_MODEL'],
+        api_url: this.settings["AI_API_URL"],
+        api_key: this.settings["AI_DEEPSEEK_API_KEY"],
+        api_model: this.settings["AI_MODEL"],
       };
       this.testingAI = true;
       this.$backend("/admin/ai/test", {
         method: "POST",
-        body: JSON.stringify(data)
-      }).then((rsp) => {
-        if (rsp && rsp.err === "ok") {
-          this.$alert("success", rsp.msg);
-        } else {
-          this.$alert("error", rsp.msg);
-        }
-      }).catch((err) => {
-        this.$alert("error", err.message || this.$t("settings.test_ai_failed"));
-      }).finally(() => {
-        this.testingAI = false;
-      });
+        body: JSON.stringify(data),
+      })
+        .then((rsp) => {
+          if (rsp && rsp.err === "ok") {
+            this.$alert("success", rsp.msg);
+          } else {
+            this.$alert("error", rsp.msg);
+          }
+        })
+        .catch((err) => {
+          this.$alert(
+            "error",
+            err.message || this.$t("settings.test_ai_failed"),
+          );
+        })
+        .finally(() => {
+          this.testingAI = false;
+        });
     },
     testMyNexusConnection() {
       this.testingMynexus = true;
@@ -4507,17 +7160,26 @@ export default {
           url: this.settings["MYNEXUS_URL"],
           token: this.settings["MYNEXUS_TOKEN"],
         }),
-      }).then((rsp) => {
-        if (rsp && rsp.err === "ok") {
-          this.$alert("success", rsp.msg);
-        } else {
-          this.$alert("error", rsp.msg || this.$t("settings.mynexus_test_failed"));
-        }
-      }).catch((err) => {
-        this.$alert("error", err.message || this.$t("settings.mynexus_test_failed"));
-      }).finally(() => {
-        this.testingMynexus = false;
-      });
+      })
+        .then((rsp) => {
+          if (rsp && rsp.err === "ok") {
+            this.$alert("success", rsp.msg);
+          } else {
+            this.$alert(
+              "error",
+              rsp.msg || this.$t("settings.mynexus_test_failed"),
+            );
+          }
+        })
+        .catch((err) => {
+          this.$alert(
+            "error",
+            err.message || this.$t("settings.mynexus_test_failed"),
+          );
+        })
+        .finally(() => {
+          this.testingMynexus = false;
+        });
     },
   },
 };
@@ -4528,7 +7190,22 @@ export default {
   cursor: pointer;
 }
 
-.settings-page-root .v-card__title {
+.site-icon-preview {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* 下拉菜单项保留 32px 预览；已选值区域用 24px，保证 44px 标准输入高度不被撑高 */
+.v-field__input .site-icon-preview {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+}
+
+.settings-page-root .v-card-title {
   font-size: 1.1em;
 }
 
@@ -4546,7 +7223,7 @@ export default {
   flex-wrap: wrap;
 }
 /* iOS 分段式分组条（形态借鉴 uiverse Zanina 分段 tab，样式为本仓 clean-room 实现）：
-   灰底容器 + 激活项高亮 + 品牌主色条；8 个按钮均分整行，圆角跟随 --app-radius
+   灰底容器 + 激活项高亮 + 品牌主色条；8 个按钮均分整行，圆角跟随 --at-radius-control
   （与右上角外观菜单的按钮圆角同一变量） */
 .settings-seg {
   position: relative;
@@ -4556,8 +7233,8 @@ export default {
   gap: 4px 2px;
   flex: 1 1 auto;
   min-width: 0;
-  background: #e8e8e8;
-  border-radius: var(--app-radius, 4px);
+  background: var(--at-bg-subtle-strong);
+  border-radius: var(--at-radius-control, 8px);
   padding: 4px;
 }
 @media (max-width: 1100px) {
@@ -4576,10 +7253,11 @@ export default {
   left: 0;
   z-index: 0;
   height: 100%;
-  background: var(--ds-surface-card, #fff);
-  border-radius: var(--app-radius, 4px);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
-  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+  background: var(--at-bg-surface, #fff);
+  border-radius: var(--at-radius-control, 8px);
+  box-shadow: var(--at-shadow-subtle);
+  transition:
+    transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
     width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
     height 0.32s cubic-bezier(0.4, 0, 0.2, 1);
   pointer-events: none;
@@ -4597,7 +7275,7 @@ export default {
   gap: 4px;
   border: 0;
   background: transparent;
-  border-radius: var(--app-radius, 4px);
+  border-radius: var(--at-radius-control, 8px);
   padding: 6px 8px 9px;
   line-height: 1.4;
   color: inherit;
@@ -4605,19 +7283,15 @@ export default {
   white-space: nowrap;
 }
 .settings-seg-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: color-mix(in srgb, var(--at-text-body) 6%, transparent);
 }
 .settings-seg-btn.is-active {
   font-weight: 500;
-  color: #212121;
+  color: var(--at-text-primary);
 }
 .settings-seg-btn:focus-visible {
-  outline: 2px solid #1976d2;
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: 1px;
-}
-/* 暗色底上 #1976d2 对比度不足 3:1，换浅一档的蓝 */
-.theme--dark .settings-seg-btn:focus-visible {
-  outline-color: #90caf9;
 }
 .settings-seg-btn .v-icon {
   margin-right: 2px;
@@ -4643,18 +7317,6 @@ export default {
   border-radius: 2px;
   margin-right: 2px;
 }
-.theme--dark .settings-seg {
-  background: #2b2b2b;
-}
-.theme--dark .settings-seg-indicator {
-  background: #424242;
-}
-.theme--dark .settings-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.theme--dark .settings-seg-btn.is-active {
-  color: #fafafa;
-}
 /* 右侧：状态 chip + 搜索图标/展开框 */
 .settings-bar-right {
   display: flex;
@@ -4676,11 +7338,8 @@ export default {
   filter: brightness(1.08);
 }
 .settings-status-chip-clickable:focus-visible {
-  outline: 2px solid #ef6c00;
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: 2px;
-}
-.theme--dark .settings-status-chip-clickable:focus-visible {
-  outline-color: #90caf9;
 }
 /* 状态 chip 的 live region 外壳（保持与原来一致的 flex 占位） */
 .settings-status-chip-wrap {
@@ -4705,10 +7364,11 @@ export default {
 }
 .settings-group-bar .settings-search-expanded {
   flex: 0 1 260px;
+  width: 260px;
+  max-width: 100%;
   margin: 0;
 }
-.settings-search .v-input__slot,
-.settings-search fieldset {
+.settings-search .v-field {
   border-radius: 9999px !important;
 }
 @media (max-width: 599.98px) {
@@ -4728,7 +7388,7 @@ export default {
   }
 }
 .settings-result {
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--at-border);
   cursor: pointer;
 }
 /* 含 half 字段的小节：half 项两列排布（对标 checkbox_list 的 sm=6），其余项独占整行 */
@@ -4767,29 +7427,24 @@ export default {
 .settings-fields-2col > div:not(.settings-field-half) {
   grid-column: 1 / -1;
 }
+.settings-fields-3col {
+  grid-template-columns: repeat(3, 1fr);
+}
 @media (max-width: 599.98px) {
   .settings-fields-2col {
     grid-template-columns: 1fr;
   }
+  .settings-fields-2col.settings-fields-3col {
+    grid-template-columns: 1fr;
+  }
 }
 .settings-result:hover {
-  background: #f5f5f5;
+  background: var(--at-bg-subtle);
 }
-/* 键盘焦点要给可见轮廓：原来 :focus 上写 outline:none 会抹掉焦点指示 */
 .settings-result:focus-visible {
-  background: #f5f5f5;
-  outline: 2px solid #1976d2;
+  background: var(--at-bg-subtle);
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: -2px;
-}
-.theme--dark .settings-result {
-  border-bottom-color: #424242;
-}
-.theme--dark .settings-result:hover {
-  background: #303030;
-}
-.theme--dark .settings-result:focus-visible {
-  background: #303030;
-  outline-color: #90caf9;
 }
 [id^="f-"],
 [id^="sec-"] {
@@ -4797,7 +7452,11 @@ export default {
 }
 @keyframes field-flash {
   0% {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 18%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--at-color-primary, #1976d2) 18%,
+      transparent
+    );
   }
   100% {
     background: transparent;
@@ -4805,7 +7464,7 @@ export default {
 }
 .field-flash {
   animation: field-flash 1.4s ease-out 2;
-  border-radius: 6px;
+  border-radius: var(--at-radius-sm);
 }
 .settings-savebar {
   position: sticky;
@@ -4817,8 +7476,8 @@ export default {
   flex-wrap: wrap;
   min-height: 56px;
   padding: 8px 24px;
-  background: var(--ds-canvas, #fff);
-  border-top: 1px solid var(--ds-hairline, #e0e0e0);
+  background: var(--at-bg-page, #fff);
+  border-top: 1px solid var(--at-border, #e0e0e0);
 }
 .settings-savebar-status {
   display: inline-flex;
@@ -4827,7 +7486,7 @@ export default {
   margin-left: -6px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--at-radius-sm);
   background: transparent;
   font: inherit;
   color: inherit;
@@ -4837,14 +7496,11 @@ export default {
   cursor: pointer;
 }
 .settings-savebar-status.is-clickable:hover {
-  background: rgba(255, 152, 0, 0.12);
+  background: color-mix(in srgb, var(--at-color-warning) 12%, transparent);
 }
 .settings-savebar-status:focus-visible {
-  outline: 2px solid #1976d2;
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: 2px;
-}
-.theme--dark .settings-savebar-status:focus-visible {
-  outline-color: #90caf9;
 }
 .settings-savebar-actions {
   flex: 0 0 100%;
@@ -4853,28 +7509,25 @@ export default {
   align-items: center;
   justify-content: center;
 }
-.theme--dark .settings-savebar {
-  background: #1e1e1e;
-  border-top-color: #424242;
-}
 .settings-page-root {
   padding-bottom: 24px;
 }
 .settings-page-root .v-card {
-  border-radius: 16px;
+  border-radius: var(--at-radius-card, 12px);
 }
 
 /* 设置页提示按钮 - 自定义背景色 + 大圆角，覆盖 Vuetify 默认样式 */
 .settings-hint-btn,
 .settings-hint-btn.v-btn--flat,
-.settings-hint-btn.v-btn--is-elevated,
-.settings-hint-btn:not(.v-btn--text):not(.v-btn--outlined) {
-  background-color: #003153 !important;
-  background: #003153 !important;
-  border-radius: 9999px !important;
-  -webkit-border-radius: 9999px !important;
-  border-color: #003153 !important;
-  color: #ffffff !important;
+.settings-hint-btn.v-btn--variant-flat,
+.settings-hint-btn.v-btn--variant-elevated,
+.settings-hint-btn:not(.v-btn--variant-text):not(.v-btn--variant-outlined) {
+  background-color: var(--at-color-nav-bg) !important;
+  background: var(--at-color-nav-bg) !important;
+  border-radius: var(--at-radius-pill) !important;
+  -webkit-border-radius: var(--at-radius-pill) !important;
+  border-color: var(--at-color-nav-bg) !important;
+  color: var(--at-color-on-primary) !important;
   padding-left: 24px !important;
   padding-right: 24px !important;
   box-shadow: none !important;
@@ -4890,14 +7543,13 @@ export default {
 .settings-hint-btn .v-btn__content::after {
   background-color: transparent !important;
   background: transparent !important;
-  border-radius: 9999px !important;
+  border-radius: var(--at-radius-pill) !important;
 }
 
-/* 覆盖 Vuetify 按钮背景层（部分版本使用 .v-btn__background / .v-btn__overlay） */
-.settings-hint-btn > .v-btn__background,
+/* 覆盖 Vuetify 按钮背景层 */
 .settings-hint-btn .v-btn__overlay {
   background-color: transparent !important;
-  border-radius: 9999px !important;
+  border-radius: var(--at-radius-pill) !important;
 }
 
 /* 交互状态也强制使用同样的背景和圆角 */
@@ -4906,17 +7558,17 @@ export default {
 .settings-hint-btn:active,
 .settings-hint-btn:focus-within,
 .settings-hint-btn.is-active {
-  background-color: #001e34 !important;
-  background: #001e34 !important;
-  border-radius: 9999px !important;
-  border-color: #001e34 !important;
-  color: #ffffff !important;
+  background-color: var(--at-color-brand-navy-deep) !important;
+  background: var(--at-color-brand-navy-deep) !important;
+  border-radius: var(--at-radius-pill) !important;
+  border-color: var(--at-color-brand-navy-deep) !important;
+  color: var(--at-color-on-primary) !important;
 }
 
 /* 内部图标和文字颜色保持白色 */
 .settings-hint-btn .v-btn__content,
 .settings-hint-btn .v-btn__content * {
-  color: #ffffff !important;
+  color: var(--at-color-on-primary) !important;
 }
 
 .thanks-heart-icon {
@@ -4924,15 +7576,20 @@ export default {
 }
 
 @keyframes thanks-to-heartbeat {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.25); }
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
 }
 
 .thanks-to-section {
   position: relative;
   padding: 12px 10px;
-  border-radius: 14px;
-  background-color: rgba(223, 219, 214, 0.25);
+  border-radius: var(--at-radius-lg);
+  background-color: var(--at-bg-subtle);
   text-align: center;
   overflow: hidden;
 }
@@ -4941,7 +7598,7 @@ export default {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url('/static/images/star.svg');
+  background-image: url("/static/images/star.svg");
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
@@ -4957,7 +7614,7 @@ export default {
 
 .thanks-to-desc {
   margin-bottom: 8px;
-  color: #ff7300;
+  color: var(--at-color-warning);
   font-weight: bold;
 }
 
@@ -4971,19 +7628,56 @@ export default {
 .thanks-to-chip {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 999px;
-  background: #005692e0;
+  border-radius: var(--at-radius-pill);
+  background: var(--at-color-nav-bg);
   font-size: 13px;
-  color: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  color: var(--at-color-on-primary);
+  box-shadow: var(--at-shadow-subtle);
 }
 
-.device-item {
-  border: 1.5px dashed rgba(0, 0, 0, 0.8);
-  border-radius: 6px;
-  padding: 15px 4px 15px;
+.settings-module-row {
+  gap: 12px;
 }
-.theme--dark .device-item {
-  border-color: rgba(255, 255, 255, 0.8);
+
+.settings-search-body {
+  padding: 0 16px 16px;
+}
+
+.settings-section-body {
+  padding: 8px 20px 20px;
+}
+
+/* Vuetify 4 的输入图标默认继承正文色（近黑），选择控件默认色也从 primary 变成继承色。
+   恢复旧版设置页观感：普通前置图标用次级灰，已勾选的复选框前置图标跟随主色。
+   （复选框/开关/单选的默认 color: primary 在 nuxt.config.ts 的 Vuetify defaults 中恢复） */
+.settings-page-root .v-input__prepend > .v-icon:not([class*="text-"]),
+.settings-page-root .v-field__prepend-inner > .v-icon:not([class*="text-"]),
+.settings-page-root .v-field__append-inner > .v-icon:not([class*="text-"]) {
+  color: var(--at-text-tertiary) !important;
+}
+
+.settings-page-root
+  .v-checkbox:has(.v-selection-control--dirty)
+  .v-input__prepend
+  > .v-icon:not([class*="text-"]) {
+  color: var(--at-color-primary) !important;
+}
+
+.settings-trash-size-row {
+  font-size: 1.2em;
+  margin-bottom: 8px;
+}
+
+.settings-trash-size-row--last {
+  margin-bottom: 16px;
+}
+
+.settings-trash-size-value {
+  font-weight: bold;
+  color: var(--at-color-primary-text);
+}
+
+.settings-stamp-preview {
+  border: 1px solid var(--at-border);
 }
 </style>

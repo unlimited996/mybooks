@@ -2,19 +2,17 @@
 
 前端开发
 ===========
-本程序使用的前端框架是[Vue](https://cn.vuejs.org/)（[nuxtjs](https://www.nuxtjs.cn/guide) + [vuetify](https://vuetifyjs.com/zh-Hans/)），对于前端开发者，需要安装nodejs，熟悉vue框架即可，即可进行开发。参考命令如下：
+本程序使用 Vue 3、Nuxt 4 和 Vuetify 4。前端开发需要 Node.js 24.15.0 或更高版本及 npm。参考命令如下：
 ```
 $ cd mybooks/app/
-$ npm install
-$ npm run generate
-$ npm run build-spa
+$ npm ci
 $ npm run dev
+$ npm run lint
+$ npm run test:e2e
+$ npm run build-spa
 ```
 
-NodeJS 17+需要设置以下环境变量
-```
-export NODE_OPTIONS=--openssl-legacy-provider
-```
+首次运行浏览器测试前执行 `npx playwright install chromium`。
 
 因为前端访问的后端地址是固化的（强制为浏览器URL下的/api/地址），所以要调试后台时，需要一些技巧进行设置。
 
@@ -39,9 +37,9 @@ server {
         proxy_redirect off;
     }
 
-    # 其他地址转发到nodejs上（端口在vue.config.js配置）
+    # 其他地址转发到 Nuxt 开发服务器（端口 9000）
     location ~ / {
-        proxy_pass http://127.0.0.1:8081;
+        proxy_pass http://127.0.0.1:9000;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Scheme $scheme;
@@ -88,7 +86,7 @@ services:
 首先，介绍下本程序的主要架构和依赖：
 ```
 mybooks
-  - app/          # 前端Web代码：依赖 nuxtjs + vuetifyjs -> vuejs -> nodejs
+  - app/          # 前端 Web 代码：Nuxt 4 + Vuetify 4 + Vue 3
   - webserver/    # 后台服务代码：依赖 tornado -> calibre -> PyQt5
   - tests/        # 后台单元测试代码
   - conf/         # 外围程序的配置文件（nginx和supervisor）
@@ -148,9 +146,9 @@ pip3 install flake8 pytest
 ```
 
 ### 安装nodejs
-Linux发行版里自带的nodejs版本一般比较旧了，推荐安装到nodejs的LTS版本
+前端依赖 Nuxt 4，需要 Node.js 24.15.0 或更高版本：
 ```
-RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 RUN apt-get install -y nodejs
 ```
 ### 安装其他工具（可选）
@@ -168,10 +166,10 @@ apt-get install -y gettext
 # npm config set registry http://mirrors.tencent.com/npm/
 
 cd /var/www/mybooks/app/
-npm install
-npm build-spa
+npm ci
+npm run build-spa
 ```
-前端，搞定！打包出来的web文件都在 `/var/www/mybooks/app/dist/` 目录中，后续会在nginx中配置使用。
+Nuxt 4 将静态文件生成到 `app/.output/public/`。Docker 构建会将其复制到 `/var/www/mybooks/app/dist/`，供 Nginx 使用；手动部署时也需将该目录内容复制到 Nginx 配置的静态根目录。
 
 ### 创建书库
 使用以下命令，基于代码自带的书籍，创建书库：
@@ -216,6 +214,73 @@ service supervisor restart
 ### 访问测试
 * 打开 http://web_server_ip:8000/ 测试python启动是否正常；
 * 打开 http://web_server_ip/ 测试nginx启动是否正常
+
+
+运行环境
+===========
+* 官方镜像基于 Ubuntu 24.04 + Calibre 7.6 构建，改善新旧书库的兼容性
+* 容器以 PUID/PGID 指定的用户运行，不要设置为 root（ID: 0），否则 `/data` 下的文件权限会出问题
+* 运行期依赖 Node（用于 CFI 生成）和 calibre 命令行工具，前端构建也需要 Node
+
+桌面版安装包
+===========
+桌面版基于 Tauri 2 + WebView2/WKWebView 承载前端，后端由 PyInstaller 打包，自带 calibre 7.6、FFmpeg 和 MyReader 静态阅读器，不依赖 Docker、WSL2 或系统安装 calibre。
+
+* Windows 安装包由 Inno Setup 生成 `MyBooks-Desktop-Setup-<版本>.exe`，macOS 生成 `.dmg`（ad-hoc 签名，未公证），Linux 生成 `.deb` 与 `.AppImage`
+* 数据目录：Windows 为安装目录下的 `data` 与 `library`；macOS 为 `~/Library/Application Support/MyBooks` 与 `~/MyBooks Library`；Linux 为 `~/.local/share/MyBooks` 与 `~/MyBooks Library`
+* 卸载和升级都不会删除 `data` 与 `library`
+* 桌面端的构建、打包与第三方组件许可见 [desktop/README.md](../desktop/README.md)
+
+### 旧版 WSL2 服务迁移
+
+旧版 Windows 安装程序基于 WSL2，需要 Windows 10 2004（build 19041）及以上并开启 CPU 虚拟化，Windows 10 LTSC 2019 等只支持 WSL1 的系统无法运行。新版桌面安装包检测到旧数据后会自动迁移，也可以从开始菜单运行「迁移旧版 WSL2 数据」，或执行安装目录下的 `tools\migrate-from-wsl2.ps1`；迁移只复制数据，旧环境保持不动。
+
+
+外部连接与客户端配置
+===========
+### WebDAV
+
+地址为 `http://<ip or domain>:<port>/books`，与普通 WebDAV 服务一致，使用 MyBooks 的账号密码登录。
+
+macOS 在「连接到服务器」中输入地址：
+
+![WebDAV_macOS](webdav_macOS.png)
+
+Windows 未启用 https 时，需要先让 WebClient 支持 HTTP 基础认证：
+
+```
+1. 打开注册表, (运行->输入regedit)
+2. 找到 HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters, 将BasicAuthLevel改为2
+3. 以超级管理员身份运行PowerShell, 先入输入net stop webclient 和 net start webclient.
+```
+
+然后通过「映射网络驱动器」连接：
+
+![WebDav_Windows](webdav_Windows.png)
+
+访问列表：
+
+![WebDAV_Windows_Explorer](webdav_Window_2.png)
+
+### AI 集成（MCP 服务）
+
+从 v3.15.0 开始支持 MCP 服务，可以集成到 AI 工具中使用。使用时客户端会提示提供 MyBooks 的账号信息进行登录：
+
+```
+{
+  "mcpServers": {
+    "mybooks": {
+      "type": "streamableHttp",
+      "url": "http://<ip>:<port>/api/mcp/stream",
+      "description": "Local ebooks management system"
+    }
+  }
+}
+```
+
+### OPDS
+
+OPDS 入口在 `/opds`，供静读天下、KyBooks 等阅读类 App 使用；未登录时能否浏览取决于站点的游客阅读与游客下载设置。
 
 
 问题排查

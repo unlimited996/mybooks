@@ -1,4 +1,4 @@
-/* 全局背景图样式 - 仅应用于login和install页面 */
+/* 全局背景图样式 - 应用于登录、退出和安装页面 */
 html body.login-page,
 html body.install-page,
 html body.login-page .v-application,
@@ -29,8 +29,8 @@ body.install-page .v-application::before {
 }
 
 /* 确保内容在背景图之上 */
-body.login-page .v-application > .v-application--wrap,
-body.install-page .v-application > .v-application--wrap {
+body.login-page .v-application > .v-application__wrap,
+body.install-page .v-application > .v-application__wrap {
   position: relative;
   z-index: 1;
 }

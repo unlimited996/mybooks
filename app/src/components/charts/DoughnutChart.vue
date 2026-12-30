@@ -1,28 +1,23 @@
+<template>
+  <Doughnut
+    :chart-data="chartData"
+    :chart-options="chartOptions"
+    :styles="styles"
+  />
+</template>
+
 <script>
-import { Doughnut } from 'vue-chartjs';
+import { Doughnut } from "vue-chartjs";
+import { registerChartComponents } from "./registerChartComponents";
+
+registerChartComponents();
 
 export default {
-    extends: Doughnut,
-    props: {
-        chartData: { type: Object, required: true },
-        chartOptions: { type: Object, default: () => ({}) },
-    },
-    watch: {
-        chartData: {
-            deep: true,
-            handler() {
-                this.renderChart(this.chartData, this.chartOptions);
-            },
-        },
-        chartOptions: {
-            deep: true,
-            handler() {
-                this.renderChart(this.chartData, this.chartOptions);
-            },
-        },
-    },
-    mounted() {
-        this.renderChart(this.chartData, this.chartOptions);
-    },
+  components: { Doughnut },
+  props: {
+    chartData: { type: Object, required: true },
+    chartOptions: { type: Object, default: () => ({}) },
+    styles: { type: Object, default: () => ({}) },
+  },
 };
 </script>

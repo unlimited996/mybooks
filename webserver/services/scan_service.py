@@ -50,7 +50,8 @@ import traceback
 import weakref
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Optional
 
 from sqlalchemy import or_, inspect
 from sqlalchemy.exc import IntegrityError
@@ -59,7 +60,7 @@ from webserver.i18n import _
 from webserver.base.epub_helper import EpubHelper
 from webserver.base.image_helper import ImageHelper
 from webserver.base.image_generator import ImageGenerator
-from webserver.base.meta_helper import guess_authors, guess_tags
+from webserver.base.meta_helper import guess_authors, guess_tags, author_keys, authors_compatible
 from webserver.services import AsyncService
 from webserver.models import Item, ScanFile, Reader, ScanDirSnapshot
 from webserver import utils, constants
@@ -117,6 +118,12 @@ class ImportOptions:
     selector: tuple = None
     # 新建书籍全部设为私藏(Item.sole，仅收藏人可见)；只作用于新建 Item，命中已存在记录不受影响
     sole: bool = False
+    # 同名合并候选所有权过滤：None=不限制（管理员/旧调用）；frozenset=仅允许并入该集合内 book_id
+    editable_book_ids: Optional[frozenset] = None
+    # 是否允许替换已存在的同名同格式文件（SCAN_REPLACE_SAME_TITLE 且本项为 True 才替换）
+    allow_replace: bool = True
+    # 同名合并是否要求作者匹配（批量上传等用户场景，避免同名不同作者误并）
+    require_author_match: bool = False
 
 
 @dataclass
@@ -132,6 +139,15 @@ class ImportInternalOptions:
     force: bool = False
     # 直接以私有书籍导入
     sole: bool = False
+    # 同名合并候选过滤（None=不限制；frozenset=白名单）
+    editable_book_ids: Optional[frozenset] = None
+    # 是否允许替换同名已存在格式
+    allow_replace: bool = True
+    # 同名合并是否要求作者匹配
+    require_author_match: bool = False
+    # 本轮导入中新建的 book_id（仅当 editable_book_ids 非 None 时记录）：
+    # 同一批次后续同名文件应允许合并到刚新建的本人书籍
+    created_book_ids: set = field(default_factory=set)
     scan_upload_path: str = None
     # Phase2 攒批提交窗口（行/链接每 N 本一次短写事务）
     batch_size: int = 20
@@ -258,6 +274,12 @@ class ScanService(AsyncService):
     static_is_importing = False
     static_import_id = 0
     static_import_files_cnt = 0
+    # 本轮导入任务去重后的文件总数（do_import_internal 回填）：进度条/后台任务的分母。
+    # 与 static_import_files_cnt（去重前，完成消息口径）分开，不能由 static_status_cnt 反推。
+    static_import_total_cnt = 0
+    # 本轮 Phase1 纯跳过（无 ScanFile 落库，如已导入未变化/重复/不支持格式，不进
+    # static_status_cnt）的文件数；import_progress 的 processed 需并入，否则固定分母不闭合。
+    static_import_skipped_cnt = 0
     static_import_user_id = 0  # 当前正在运行的导入任务的发起用户id，用于权限校验(取消等)
     static_status_cnt: dict[str, int] = {
         ScanFile.READY: 0,
@@ -305,6 +327,23 @@ class ScanService(AsyncService):
     @staticmethod
     def status_count():
         return dict(ScanService.static_status_cnt)
+
+    @staticmethod
+    def import_progress():
+        """导入进度快照：(status, processed, total)。
+
+        total 取本轮任务文件总数（do_import_internal 去重后回填的 static_import_total_cnt），
+        绝不能用 status 累加和反推：Phase1 扫描与 Phase2 导入流水线并行，READY 随发现文件
+        增长会让分母一路变大；且 Phase2 的非 IMPORTED/EXIST 终态（如 INVALID）同时留下
+        READY 与终态两条计数，反推还会多算。
+        processed = 已决出结果的文件数：static_status_cnt 的终态数（sum(status) - READY，
+        READY 仅 Phase1 计一次、Phase2 完成不回收）+ Phase1 纯跳过数（static_import_skipped_cnt，
+        无行落库不产生状态计数）。NEW（下轮重扫占位）按本轮已处理计入口径。
+        """
+        status = ScanService.status_count()
+        processed = sum(status.values()) - status.get(ScanFile.READY, 0)
+        processed += ScanService.static_import_skipped_cnt
+        return status, processed, ScanService.static_import_total_cnt
 
     @staticmethod
     def importing_id():
@@ -407,6 +446,21 @@ class ScanService(AsyncService):
             except Exception as err:
                 logging.warning("[IMPORT] Title index lookup failed, fallback to calibre scan: %s", err)
         return self.db.books_with_same_title(mi)
+
+    @staticmethod
+    def _merge_authors_match(candidate_meta, mi, require_author_match):
+        """同名合并候选的作者校验；require_author_match=False 时保持旧行为直接放行。"""
+        if not require_author_match:
+            return True
+        try:
+            left = author_keys(getattr(mi, "authors", None))
+            right = author_keys(candidate_meta.get("authors", None))
+        except Exception:
+            return False
+        if left and right:
+            return authors_compatible(left, right)
+        # 双方都无可用作者（如佚名）退回书名匹配；只有一边有作者时无法确认同一本书
+        return not left and not right
 
     @staticmethod
     def _begin_scan_batch(session):
@@ -654,7 +708,7 @@ class ScanService(AsyncService):
 
     @staticmethod
     def ebook_scan_filter(query):
-        """把查询限定在电子书扫描记录上（排除有声书记录）。
+        """把查询限定在电子书扫描记录上（排除有声书与网盘导入记录）。
 
         有声书导入复用同一张 scanfiles 表（import_type=2、path 是目录），它的 IMPORTED/
         EXIST/INVALID 记录是"该目录已处理过"的跳表：一旦被电子书侧的按状态导入/批量删除
@@ -666,7 +720,10 @@ class ScanService(AsyncService):
         return query.filter(
             or_(
                 ScanFile.import_type.is_(None),
-                ScanFile.import_type != constants.IMPORT_TYPE_AUDIOBOOK,
+                ScanFile.import_type.notin_([
+                    constants.IMPORT_TYPE_AUDIOBOOK,
+                    constants.IMPORT_TYPE_BAIDU_PAN,
+                ]),
             )
         )
 
@@ -1206,6 +1263,10 @@ class ScanService(AsyncService):
                 self.add_msg(user_id=user_id, status="error", msg=_("已有批量删除任务正在运行，请稍后再试"))
                 return
             ScanService.static_is_importing = True
+        # 任务认领后立刻清掉上一轮进度（含空清单/收集文件期间），避免轮询读到陈旧计数
+        ScanService.static_import_total_cnt = 0
+        ScanService.static_import_skipped_cnt = 0
+        ScanService.static_status_cnt = {ScanFile.READY: 0}
 
         ScanService.invalid_folder.clear()
         ScanService.static_abort_flag = False
@@ -1274,7 +1335,18 @@ class ScanService(AsyncService):
 
         ScanService.static_import_files_cnt = len(filelist)
         try:
-            internal_opts = ImportInternalOptions(user_id=user_id, task_id=task_id, imported_id=imported_id, force=options.force, sole=options.sole)
+            internal_opts = ImportInternalOptions(
+                user_id=user_id,
+                task_id=task_id,
+                imported_id=imported_id,
+                force=options.force,
+                sole=options.sole,
+                editable_book_ids=(
+                    None if options.editable_book_ids is None else frozenset(options.editable_book_ids)
+                ),
+                allow_replace=options.allow_replace,
+                require_author_match=options.require_author_match,
+            )
             self.do_import_internal(filelist, visited=visited, file_dir=file_dir, opts=internal_opts)
             if task_id:
                 BackgroundService().complete_task(task_id=task_id)
@@ -1492,51 +1564,87 @@ class ScanService(AsyncService):
             if opts.force or CONF.get("UPLOAD_IGNORE_TITLE_CHECKING", False):
                 ids = []
             else:
+                editable_ids = getattr(opts, "editable_book_ids", None)
+                require_author_match = getattr(opts, "require_author_match", False)
+                allow_replace = getattr(opts, "allow_replace", True)
+                created_ids = getattr(opts, "created_book_ids", None)
                 ids = self._title_dedup_ids(mi)
+                if editable_ids is not None:
+                    ids = [
+                        bid for bid in ids
+                        if bid in editable_ids or (created_ids is not None and bid in created_ids)
+                    ]
                 logging.info("[IMPORT] Same title %d book(s) for: %s", len(ids) if ids else 0, fpath)
             if ids and fmt in SCANNED_DOCUMENT_FORMATS and len(ids) > 1:
                 # 扫描版无可信作者元数据：多个同名候选一律按新书入库，避免误并。
-                # 注意入口差异（有意保留）：此处沿用 TXT 先例不校验作者，唯一同名候选即并入；
-                # 网页上传/分片路径（book.py）则要求作者匹配才并入。
+                # 批量上传等调用方可传 require_author_match=True 额外要求作者匹配；
+                # 默认（系统扫描）沿用 TXT 先例不校验作者，唯一同名候选即并入。
                 logging.info("[IMPORT] %d same-title candidates for scanned document, import as new book", len(ids))
                 ids = []
             existed_ebook = False
             replaced_ebook = False
             if ids:
                 row.book_id = 0
+                matched = []
                 for bid in ids:
                     b = self.db.get_metadata(bid, index_is_id=True, get_user_categories=False)
                     if b.get(CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK) == BOOK_TYPE_PHYSICAL:
                         continue
+                    if not self._merge_authors_match(b, mi, require_author_match):
+                        logging.info("[IMPORT] Skip same-title candidate book %d: author mismatch", bid)
+                        continue
+                    matched.append((bid, b))
+                if matched:
                     existed_ebook = True
-                    row.book_id = bid
-                    if b.formats and fmt.upper() in b.formats:
-                        if not CONF.get("SCAN_REPLACE_SAME_TITLE", False):
+                    # 优先命中已有同格式的候选（保持替换/EXIST 判定），否则并入第一个匹配候选
+                    same_format = next(
+                        ((bid, b) for bid, b in matched if b.formats and fmt.upper() in b.formats),
+                        None,
+                    )
+                    if same_format is not None:
+                        bid, _b = same_format
+                        row.book_id = bid
+                        if not CONF.get("SCAN_REPLACE_SAME_TITLE", False) or not allow_replace:
                             row.status = ScanFile.EXIST
-                            break
-                        target_path = self.db.format_abspath(bid, fmt.upper(), index_is_id=True)
-                        same_content = self._scan_files_same_content(target_path, fpath, row.hash)
-                        if same_content is False:
-                            logging.info(
-                                "[IMPORT] Replace existing %s file for book %d with different file: %s",
-                                fmt.upper(), bid, fpath,
-                            )
-                            self.db.add_format(bid, fmt.upper(), fpath, True)
-                            row.status = ScanFile.IMPORTED
-                            replaced_ebook = True
                         else:
-                            if same_content is None:
-                                logging.warning(
-                                    "[IMPORT] Cannot compare existing %s file for book %d, keep it: %s",
+                            target_path = self.db.format_abspath(bid, fmt.upper(), index_is_id=True)
+                            same_content = self._scan_files_same_content(target_path, fpath, row.hash)
+                            if same_content is False:
+                                logging.info(
+                                    "[IMPORT] Replace existing %s file for book %d with different file: %s",
                                     fmt.upper(), bid, fpath,
                                 )
-                            row.status = ScanFile.EXIST
-                        break
+                                added = self.db.add_format(bid, fmt.upper(), fpath, True, replace=True)
+                                if added is False:
+                                    logging.info(
+                                        "[IMPORT] Replace existing %s file for book %d failed, keep existing",
+                                        fmt.upper(), bid,
+                                    )
+                                    row.status = ScanFile.EXIST
+                                else:
+                                    row.status = ScanFile.IMPORTED
+                                    replaced_ebook = True
+                            else:
+                                if same_content is None:
+                                    logging.warning(
+                                        "[IMPORT] Cannot compare existing %s file for book %d, keep it: %s",
+                                        fmt.upper(), bid, fpath,
+                                    )
+                                row.status = ScanFile.EXIST
+                    else:
+                        row.book_id = matched[0][0]
                 if existed_ebook and not replaced_ebook and row.status != ScanFile.EXIST:
                     logging.info("[IMPORT] Adding format %s to existing book %d", fmt, row.book_id)
-                    self.db.add_format(row.book_id, fmt.upper(), fpath, True)
-                    row.status = ScanFile.IMPORTED
-                    logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
+                    added = self.db.add_format(row.book_id, fmt.upper(), fpath, True, replace=allow_replace)
+                    if added is False:
+                        logging.info(
+                            "[IMPORT] Format %s already exists for book %d, keep existing",
+                            fmt.upper(), row.book_id,
+                        )
+                        row.status = ScanFile.EXIST
+                    else:
+                        row.status = ScanFile.IMPORTED
+                        logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
 
             if not existed_ebook:
                 logging.info("[IMPORT] Importing new book [%s] from %s", repr(mi.title), fpath)
@@ -1564,6 +1672,10 @@ class ScanService(AsyncService):
                     mi.languages = CONF.get("DEFAULT_LANGUAGE", constants.DEFAULT_LANGUAGE_CODE)
                 row.book_id = self.db.import_book(mi, [fpath], notify=False, import_hooks=False)
                 if row.book_id is not None:
+                    if getattr(opts, "editable_book_ids", None) is not None:
+                        created_ids = getattr(opts, "created_book_ids", None)
+                        if created_ids is not None:
+                            created_ids.add(row.book_id)
                     idx = ScanService.static_title_index
                     if idx:
                         # 运行内增量回填：本批后导入的同名书判重要能命中新书。
@@ -1678,14 +1790,11 @@ class ScanService(AsyncService):
                     importing_index += 1
                     logging.info("[IMPORT] [TASK:%d] Processing [%d]: %s", opts.task_id, importing_index, row.path)
                     if opts.task_id and importing_index % 10 == 0:
-                        status = ScanService.status_count()
-                        all_values_sum = sum(status.values())
-                        total_count = all_values_sum - status.get(ScanFile.IMPORTED, 0) - status.get(ScanFile.EXIST, 0)
-                        processed = all_values_sum - status.get(ScanFile.READY, 0)
+                        _status, processed, total_count = ScanService.import_progress()
                         try:
                             BackgroundService().update_progress(
                                 task_id=opts.task_id,
-                                progress=min(99, int(processed * 100 / total_count)),
+                                progress=min(99, int(processed * 100 / total_count)) if total_count else 0,
                                 progress_data={"stage": "importing", "total": total_count, "imported": processed}
                             )
                         except Exception as e:
@@ -1723,6 +1832,15 @@ class ScanService(AsyncService):
             try:
                 importing_session.commit()
                 logging.info("[IMPORT] Final commit completed")
+                if importing_imported:
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        index_service = BookExploreIndexService.get()
+                        for new_book_id in importing_imported:
+                            index_service.enqueue_book(new_book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after import failed")
             except Exception as err:
                 logging.error("[IMPORT] Final commit error: %s", err)
                 try:
@@ -2027,6 +2145,8 @@ class ScanService(AsyncService):
         start_time = time.time()
         logging.info("[IMPORT] Start (Phase 1 + Phase 2 pipelined) for %d files, import_id=%d", total_count, import_id)
 
+        ScanService.static_import_total_cnt = total_count
+        ScanService.static_import_skipped_cnt = 0
         ScanService.static_status_cnt = {
             ScanFile.READY: 0
         }
@@ -2176,9 +2296,14 @@ class ScanService(AsyncService):
                 if ScanService.static_abort_flag:
                     logging.info("[IMPORT] Aborting import during scanning phase at index %d/%d", index, total_count)
                     break
+                staged_before = len(staged)
                 ctx, _state = self._scan_prepare(fpath, session, import_id, processed_paths, opts.force, staged=staged)
                 if ctx is None:
-                    # 终态（跳过或 PERMISSION 行已暂存），批提交水位照查
+                    # 终态（跳过或 NEW/PERMISSION 行已暂存），批提交水位照查。
+                    # 纯跳过（无 staged 行）不会进 static_status_cnt，单独计数并入 processed，
+                    # 否则固定分母在增量目录导入等场景永远追不上（如 99 本已导入 + 1 本新书）。
+                    if len(staged) == staged_before:
+                        ScanService.static_import_skipped_cnt += 1
                     _note_dir_complete(fpath)
                     if len(staged) >= PHASE1_BATCH_SIZE:
                         _commit_phase1_stage()
@@ -2272,7 +2397,11 @@ class ScanService(AsyncService):
                 BackgroundService().update_progress(
                     task_id=opts.task_id,
                     progress=100,
-                    progress_data={"stage": "completed", "total": queued_count, "imported": len(importing_imported)}
+                    progress_data={
+                        "stage": "completed",
+                        "total": total_count,
+                        "imported": len(importing_imported),
+                    }
                 )
             except Exception as e:
                 logging.error("[IMPORT] Failed to update final progress: %s", e)

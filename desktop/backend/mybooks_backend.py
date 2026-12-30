@@ -33,14 +33,20 @@ from desktop_env import (  # noqa: E402
     BootstrapError,
     Layout,
     apply_env,
+    apply_version,
+    bind_host,
     calibre_tool,
-    detect_installed,
+    desktop_default_site_url,
     disable_tornado_autoreload,
     ensure_library,
+    ensure_release_assets,
     install_calibre_fonts,
+    install_child_process_job,
+    migrate_desktop_defaults,
     pick_port,
     preload_settings_modules,
     patch_upstream_paths,
+    read_auto_settings,
     resolve_layout,
     write_json_atomic,
     write_manual_settings,
@@ -367,16 +373,35 @@ def run(argv=None) -> int:
             for name in ("app_dir", "data_dir", "runtime_root", "shim_dir",
                          "calibre_dir", "ffmpeg_dir", "html_dir", "library_dir",
                          "settings_dir", "system_plugins_dir",
-                         "myreader_static_dir", "fonts_dir", "log_dir"):
+                         "myreader_static_dir", "fonts_dir", "tool_python",
+                         "log_dir"):
                 print("%-20s %s" % (name, getattr(layout, name)))
             return 0
+        if os.name == "nt" and getattr(sys, "frozen", False) and not args.syncdb:
+            # 退出/重启/崩溃时由内核一并结束 tool-python worker、pip、ffmpeg 等子进程，
+            # 避免孤儿进程占用 CPU 或锁住安装目录（升级/卸载前也能顺利替换文件）。
+            install_child_process_job()
         layout.ensure_dirs()
         # 上游 AZW3 转换固定嵌入 Lato；calibre 只扫描配置目录下的 fonts/。
         # 必须在 calibre-server / ebook-convert 启动前就位。
         install_calibre_fonts(layout, log=logging.getLogger("desktop"))
 
-        # 端口：显式 --port / MYBOOKS_PORT 优先，占用则自动换空闲端口
+        # 旧版落盘的自动检查更新/工具商店开关首次升级强制迁移为开启
+        # （之后尊重用户在设置页的关闭选择）。
+        migrate_desktop_defaults(layout.settings_dir, layout.data_dir)
+        # auto.py 同时用于判断安装是否完成、以及设置页保存过的用户选项；
+        # 先读一次，避免 managed_settings 再读盘。
+        auto_settings = read_auto_settings(layout.settings_dir)
+        install_pending = not bool(auto_settings.get("installed"))
+
+        # 端口：显式 --port / MYBOOKS_PORT 优先，占用则自动换空闲端口。
+        # 安装完成前只监听本机：安装页无鉴权，局域网默认开启时不能让同网段
+        # 抢先创建管理员；安装完成后上游重启后端再按调用方要求绑定 0.0.0.0。
         host = args.host or "127.0.0.1"
+        loopback = bind_host(host, install_pending)
+        if loopback != host:
+            _log("安装完成前仅监听 %s（安装完成后自动重启开放局域网）" % loopback)
+            host = loopback
         preferred = int(os.environ.get("MYBOOKS_PORT") or 8080)
         port = pick_port(host, preferred)
 
@@ -401,11 +426,19 @@ def run(argv=None) -> int:
             if reader_server is not None:
                 atexit.register(reader_server.stop)
 
-        install_pending = not detect_installed(layout.settings_dir)
         settings = layout.managed_settings(
-            install_pending, reader_available=reader_server is not None)
+            install_pending, reader_available=reader_server is not None,
+            auto_settings=auto_settings)
         write_manual_settings(layout.settings_dir, settings)
         apply_env(layout)
+        # 桌面 WebView 用回环地址打开时，/api/user/info 的 siteUrl 默认下发
+        # 局域网地址（SITE_URL 未配置时），OPDS/WebDAV 说明页与分享链接
+        # 才不会显示成 127.0.0.1；关掉局域网访问时为空串，仍回退当前地址。
+        os.environ["MYBOOKS_DESKTOP_SITE_URL"] = desktop_default_site_url(
+            host, port, "https" if tls_context is not None else "http")
+        # 开发运行（非 frozen）把更新公告补进 clone/app/dist/static，安装包则
+        # 由 tools/build_backend.py 在打包时复制。
+        ensure_release_assets(layout, log=logging.getLogger("desktop"))
 
         # 设置目录必须先于 webserver 导入进入 sys.path：webserver.loader 在
         # import 时就会 `import auto` / `import manual`；shim 先于 mybooks 根，
@@ -418,6 +451,10 @@ def run(argv=None) -> int:
 
         import tornado.ioloop  # noqa: E402
         loop = tornado.ioloop.IOLoop.current()
+
+        # 版本串必须在 import webserver.main 之前覆盖：main 与各 handler 在
+        # 导入时就用 `from webserver.version import VERSION` 取走了常量。
+        _log("MyBooks 版本：%s" % apply_version(layout))
 
         import webserver.main as webmain  # noqa: E402
 

@@ -1,7 +1,7 @@
 /* 由 scripts/build-mdi-subset.js 自动生成，不要手改；nuxt dev/build 会自动重新生成 */
 @font-face {
   font-family: "Material Design Icons";
-  src: url("~assets/fonts/materialdesignicons-subset.woff2") format("woff2");
+  src: url("../fonts/materialdesignicons-subset.woff2") format("woff2");
   font-weight: normal;
   font-style: normal;
   font-display: block;
@@ -38,10 +38,6 @@
   content: "\F0009";
 }
 
-.mdi-account-cog::before {
-  content: "\F1370";
-}
-
 .mdi-account-eye-outline::before {
   content: "\F127B";
 }
@@ -52,6 +48,10 @@
 
 .mdi-account-group-outline::before {
   content: "\F0B58";
+}
+
+.mdi-account-key::before {
+  content: "\F000B";
 }
 
 .mdi-account-multiple-outline::before {
@@ -94,6 +94,10 @@
   content: "\F0BF9";
 }
 
+.mdi-alpha-m-circle-outline::before {
+  content: "\F0C11";
+}
+
 .mdi-animation::before {
   content: "\F05D8";
 }
@@ -108,10 +112,6 @@
 
 .mdi-application::before {
   content: "\F08C6";
-}
-
-.mdi-application-cog::before {
-  content: "\F0675";
 }
 
 .mdi-apps::before {
@@ -132,6 +132,10 @@
 
 .mdi-arrow-expand-vertical::before {
   content: "\F084F";
+}
+
+.mdi-arrow-left::before {
+  content: "\F004D";
 }
 
 .mdi-arrow-left-circle::before {
@@ -234,6 +238,10 @@
   content: "\F0E84";
 }
 
+.mdi-book-search-outline::before {
+  content: "\F0E85";
+}
+
 .mdi-bookmark-outline::before {
   content: "\F00C3";
 }
@@ -248,6 +256,14 @@
 
 .mdi-bookshelf::before {
   content: "\F125F";
+}
+
+.mdi-bottle-tonic-outline::before {
+  content: "\F112F";
+}
+
+.mdi-bottle-tonic-plus-outline::before {
+  content: "\F1131";
 }
 
 .mdi-broom::before {
@@ -418,12 +434,24 @@
   content: "\F12CC";
 }
 
+.mdi-cloud-download::before {
+  content: "\F0162";
+}
+
+.mdi-cloud-download-outline::before {
+  content: "\F0B7D";
+}
+
 .mdi-cloud-outline::before {
   content: "\F0163";
 }
 
 .mdi-cloud-print-outline::before {
   content: "\F0166";
+}
+
+.mdi-cloud-sync::before {
+  content: "\F063F";
 }
 
 .mdi-cloud-sync-outline::before {
@@ -450,6 +478,10 @@
   content: "\F0861";
 }
 
+.mdi-comment-text-outline::before {
+  content: "\F0189";
+}
+
 .mdi-compass::before {
   content: "\F018B";
 }
@@ -470,6 +502,10 @@
   content: "\F0193";
 }
 
+.mdi-cookie::before {
+  content: "\F0198";
+}
+
 .mdi-copyright::before {
   content: "\F05E6";
 }
@@ -488,6 +524,10 @@
 
 .mdi-database::before {
   content: "\F01BC";
+}
+
+.mdi-database-export-outline::before {
+  content: "\F162C";
 }
 
 .mdi-database-outline::before {
@@ -622,12 +662,20 @@
   content: "\F1AA0";
 }
 
+.mdi-file-edit::before {
+  content: "\F11E7";
+}
+
 .mdi-file-image::before {
   content: "\F021F";
 }
 
 .mdi-file-lock-outline::before {
   content: "\F1030";
+}
+
+.mdi-file-multiple::before {
+  content: "\F0222";
 }
 
 .mdi-file-pdf-box::before {
@@ -648,6 +696,10 @@
 
 .mdi-fire::before {
   content: "\F0238";
+}
+
+.mdi-fit-to-screen-outline::before {
+  content: "\F18F5";
 }
 
 .mdi-flag-outline::before {
@@ -722,6 +774,10 @@
   content: "\F02A4";
 }
 
+.mdi-graph-outline::before {
+  content: "\F104A";
+}
+
 .mdi-harddisk::before {
   content: "\F02CA";
 }
@@ -748,6 +804,10 @@
 
 .mdi-help-rhombus-outline::before {
   content: "\F0BA6";
+}
+
+.mdi-hexagram::before {
+  content: "\F0AC9";
 }
 
 .mdi-hexagram-outline::before {
@@ -808,6 +868,10 @@
 
 .mdi-key-variant::before {
   content: "\F030B";
+}
+
+.mdi-lan-connect::before {
+  content: "\F0318";
 }
 
 .mdi-library-shelves::before {
@@ -910,10 +974,6 @@
   content: "\F0375";
 }
 
-.mdi-music-note::before {
-  content: "\F0387";
-}
-
 .mdi-new-box::before {
   content: "\F0394";
 }
@@ -924,6 +984,10 @@
 
 .mdi-notebook::before {
   content: "\F082E";
+}
+
+.mdi-notebook-outline::before {
+  content: "\F0EBF";
 }
 
 .mdi-open-in-new::before {
@@ -972,10 +1036,6 @@
 
 .mdi-pencil-box-outline::before {
   content: "\F03ED";
-}
-
-.mdi-pencil-circle-outline::before {
-  content: "\F0776";
 }
 
 .mdi-pencil-outline::before {
@@ -1114,6 +1174,10 @@
   content: "\F088F";
 }
 
+.mdi-shield-check::before {
+  content: "\F0565";
+}
+
 .mdi-shield-check-outline::before {
   content: "\F0CC8";
 }
@@ -1186,10 +1250,6 @@
   content: "\F0667";
 }
 
-.mdi-storefront-outline::before {
-  content: "\F10C1";
-}
-
 .mdi-subtitles::before {
   content: "\F0A16";
 }
@@ -1236,6 +1296,10 @@
 
 .mdi-text-recognition::before {
   content: "\F113D";
+}
+
+.mdi-theme-light-dark::before {
+  content: "\F050E";
 }
 
 .mdi-thumb-up::before {
@@ -1286,6 +1350,10 @@
   content: "\F053A";
 }
 
+.mdi-tune::before {
+  content: "\F062E";
+}
+
 .mdi-undo::before {
   content: "\F054C";
 }
@@ -1322,12 +1390,12 @@
   content: "\F057E";
 }
 
-.mdi-water-outline::before {
-  content: "\F0E0A";
-}
-
 .mdi-weather-night::before {
   content: "\F0594";
+}
+
+.mdi-weather-sunny::before {
+  content: "\F0599";
 }
 
 .mdi-web::before {
@@ -1344,4 +1412,13 @@
 
 .mdi-wrench::before {
   content: "\F05B7";
+}
+
+.mdi-spin::before {
+  animation: mdi-spin 2s infinite linear;
+}
+
+@keyframes mdi-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(359deg); }
 }

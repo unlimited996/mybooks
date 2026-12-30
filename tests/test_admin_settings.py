@@ -52,6 +52,35 @@ class TestAdminSettingsPost(unittest.TestCase):
             asyncio.run(AdminSettings.post(handler))
         return handler.written, captured
 
+    def test_epub_revision_setting_saved(self):
+        rsp, saved = self.post({"EPUB_REVISION_ENABLED": True})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["EPUB_REVISION_ENABLED"])
+
+    def test_epub_revision_setting_preserved_when_absent(self):
+        with mock.patch.dict(
+            admin_module.CONF, {"EPUB_REVISION_ENABLED": True}, clear=False
+        ):
+            rsp, saved = self.post({"site_title": "x"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["EPUB_REVISION_ENABLED"])
+
+    def test_book_explore_index_setting_saved_and_preserved(self):
+        rsp, saved = self.post({"ENABLE_BOOK_EXPLORE_INDEX": True})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["ENABLE_BOOK_EXPLORE_INDEX"])
+
+        rsp, saved = self.post({"ENABLE_BOOK_EXPLORE_INDEX": "false"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(False, saved["ENABLE_BOOK_EXPLORE_INDEX"])
+
+        with mock.patch.dict(
+            admin_module.CONF, {"ENABLE_BOOK_EXPLORE_INDEX": True}, clear=False
+        ):
+            rsp, saved = self.post({"site_title": "x"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["ENABLE_BOOK_EXPLORE_INDEX"])
+
     def test_guest_download_quota_saved(self):
         rsp, saved = self.post({"ENABLE_GUEST_DOWNLOAD_QUOTA": True, "GUEST_DOWNLOAD_QUOTA": 3})
         self.assertEqual("ok", rsp["err"])
@@ -283,6 +312,19 @@ class TestAdminSettingsPost(unittest.TestCase):
         rsp, saved = self.post({"EMAIL_IMPORT_MAX_SIZE_MB": 4096})
         self.assertEqual("ok", rsp["err"])
         self.assertEqual(185, saved["EMAIL_IMPORT_MAX_SIZE_MB"])
+
+    def test_mail_max_attachment_is_clamped(self):
+        rsp, saved = self.post({"MAIL_MAX_ATTACHMENT_MB": 5})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(10, saved["MAIL_MAX_ATTACHMENT_MB"])
+
+        rsp, saved = self.post({"MAIL_MAX_ATTACHMENT_MB": 200})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(100, saved["MAIL_MAX_ATTACHMENT_MB"])
+
+        rsp, saved = self.post({"MAIL_MAX_ATTACHMENT_MB": ""})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(20, saved["MAIL_MAX_ATTACHMENT_MB"])
 
     def test_email_import_bool_and_move_folder_are_normalized(self):
         rsp, saved = self.post({

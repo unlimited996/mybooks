@@ -3,11 +3,14 @@
     <!-- Page header -->
     <v-row class="mb-3" align="center">
       <v-col class="text-center">
-        <span class="text-h5 font-weight-bold">{{ $t('epubSplit.title') }}</span>
+        <span class="text-h5 font-weight-bold">{{
+          $t("epubSplit.title")
+        }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('epubSplit.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon
+          >{{ $t("epubSplit.close") }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,9 +18,15 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="9" lg="7">
-        <v-card rounded="xl" outlined class="es-card pa-6">
-          <v-alert type="warning" dense text rounded="lg" class="mb-5">
-            {{ $t('epubSplit.hint') }}
+        <v-card rounded="xl" variant="outlined" class="es-card pa-6">
+          <v-alert
+            type="warning"
+            density="compact"
+            rounded="lg"
+            class="mb-5"
+            variant="text"
+          >
+            {{ $t("epubSplit.hint") }}
           </v-alert>
 
           <!-- Search field -->
@@ -25,8 +34,8 @@
             v-model="query"
             :label="$t('epubSplit.searchPlaceholder')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -40,40 +49,57 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
-              {{ $t('epubSplit.noResults') }}
+            <div
+              v-else-if="books.length === 0 && searched"
+              class="text-center py-4 text-medium-emphasis"
+            >
+              {{ $t("epubSplit.noResults") }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="es-list pa-0">
+            <v-list
+              v-else-if="books.length > 0"
+              density="compact"
+              class="es-list pa-0"
+            >
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
-                :class="['es-book-item', { 'es-book-selected': selected && selected.id === book.id }]"
+                :class="[
+                  'es-book-item',
+                  { 'es-book-selected': selected && selected.id === book.id },
+                ]"
                 @click="selectBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
-                    <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
-                  <v-list-item-title class="es-book-title">{{ book.title }}</v-list-item-title>
-                  <v-list-item-subtitle class="es-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
-                  <div class="mt-1">
-                    <v-chip
-                      v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
-                      :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
-                      class="mr-1"
-                    >{{ file.format }}</v-chip>
-                  </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+                <template #prepend
+                  ><v-avatar size="44" class="mr-3">
+                    <v-img :src="book.thumb" :alt="book.title" cover>
+                      <template #error>
+                        <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
+                      </template>
+                    </v-img>
+                  </v-avatar></template
+                >
+
+                <v-list-item-title class="es-book-title">{{
+                  book.title
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="es-book-author">{{
+                  (book.authors || []).join(", ")
+                }}</v-list-item-subtitle>
+                <div class="mt-1">
+                  <v-chip
+                    v-for="file in book.files || []"
+                    :key="file.format"
+                    size="x-small"
+                    :color="file.format === 'EPUB' ? 'primary' : 'default'"
+                    variant="outlined"
+                    class="mr-1"
+                    >{{ file.format }}</v-chip
+                  >
+                </div>
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -87,12 +113,21 @@
               <v-row align="center" class="mb-1" no-gutters>
                 <v-col>
                   <span class="text-subtitle-2 font-weight-bold">
-                    {{ $t('epubSplit.chaptersTitle') }} ({{ selectedChapters.length }}/{{ chapters.length }})
+                    {{ $t("epubSplit.chaptersTitle") }} ({{
+                      selectedChapters.length
+                    }}/{{ chapters.length }})
                   </span>
                 </v-col>
                 <v-col cols="auto">
-                  <v-btn x-small text color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
-                    <v-icon x-small left>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    :disabled="selectedChapters.length === 0"
+                    @click="clearChapterSelection"
+                  >
+                    <v-icon size="x-small" start>mdi-broom</v-icon
+                    >{{ $t("epubSplit.clearSelection") }}
                   </v-btn>
                 </v-col>
               </v-row>
@@ -100,18 +135,24 @@
                 <v-checkbox
                   v-for="(chapter, index) in chapters"
                   :key="chapter.num"
-                  :input-value="selectedChapters.includes(chapter.num)"
+                  :model-value="selectedChapters.includes(chapter.num)"
                   :label="chapter.title"
                   :title="chapter.preview"
-                  dense
+                  density="compact"
                   hide-details
                   class="es-chapter-item"
-                  @click.native.capture="onChapterClick($event, chapter, index)"
+                  @click.capture="onChapterClick($event, chapter, index)"
                 />
               </div>
             </template>
             <div v-else-if="chaptersErrorMsg" class="text-center py-4">
-              <v-alert type="error" dense text rounded="lg">{{ chaptersErrorMsg }}</v-alert>
+              <v-alert
+                type="error"
+                density="compact"
+                rounded="lg"
+                variant="text"
+                >{{ chaptersErrorMsg }}</v-alert
+              >
             </div>
           </template>
 
@@ -120,14 +161,22 @@
             v-if="chapters.length > 0"
             v-model="useFirstChapterCover"
             :label="$t('epubSplit.useFirstChapterCoverLabel')"
-            dense
             hide-details
             class="mt-0 mb-2"
+            density="compact"
           />
 
           <!-- Result message -->
           <transition name="es-fade">
-            <v-alert v-if="errorMsg" type="error" dense text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
+            <v-alert
+              v-if="errorMsg"
+              type="error"
+              density="compact"
+              rounded="lg"
+              class="mb-4"
+              variant="text"
+              >{{ errorMsg }}</v-alert
+            >
           </transition>
 
           <!-- Generate button -->
@@ -139,17 +188,27 @@
               :disabled="processing || selectedChapters.length === 0"
               @click="generateBook"
             >
-              <v-icon left>mdi-content-cut</v-icon>
-              {{ $t('epubSplit.generateBtn') }}
+              <v-icon start>mdi-content-cut</v-icon>
+              {{ $t("epubSplit.generateBtn") }}
             </v-btn>
           </div>
 
           <!-- Result -->
           <transition name="es-fade">
             <div v-if="resultBook" class="text-center mt-4">
-              <v-alert type="success" dense text rounded="lg">
-                {{ $t('epubSplit.generateSuccess') }}
-                <a :href="'/book/' + resultBook.book_id" target="_blank" class="font-weight-bold">{{ resultBook.title }}</a>
+              <v-alert
+                type="success"
+                density="compact"
+                rounded="lg"
+                variant="text"
+              >
+                {{ $t("epubSplit.generateSuccess") }}
+                <a
+                  :href="'/book/' + resultBook.book_id"
+                  target="_blank"
+                  class="font-weight-bold"
+                  >{{ resultBook.title }}</a
+                >
               </v-alert>
             </div>
           </transition>
@@ -162,7 +221,7 @@
 <script>
 export default {
   data: () => ({
-    query: '',
+    query: "",
     books: [],
     searching: false,
     searched: false,
@@ -172,26 +231,28 @@ export default {
     chapters: [],
     selectedChapters: [],
     lastClickedChapterIndex: null,
-    chaptersErrorMsg: '',
+    chaptersErrorMsg: "",
 
     useFirstChapterCover: false,
     processing: false,
-    errorMsg: '',
+    errorMsg: "",
     resultBook: null,
   }),
   created() {
-    this.$store.commit('navbar', true);
+    this.$store.commit("navbar", true);
   },
   methods: {
     async search() {
-      const q = (this.query || '').trim();
+      const q = (this.query || "").trim();
       if (!q) return;
       this.searching = true;
       this.searched = false;
       this.resetSelection();
       try {
-        const rsp = await this.$backend(`/search?title=title:${encodeURIComponent(q)}`);
-        this.books = rsp.err === 'ok' ? (rsp.books || []) : [];
+        const rsp = await this.$backend(
+          `/search?title=title:${encodeURIComponent(q)}`,
+        );
+        this.books = rsp.err === "ok" ? rsp.books || [] : [];
       } catch (_e) {
         this.books = [];
       } finally {
@@ -209,8 +270,8 @@ export default {
       this.chapters = [];
       this.selectedChapters = [];
       this.lastClickedChapterIndex = null;
-      this.chaptersErrorMsg = '';
-      this.errorMsg = '';
+      this.chaptersErrorMsg = "";
+      this.errorMsg = "";
       this.resultBook = null;
       this.useFirstChapterCover = false;
     },
@@ -221,22 +282,22 @@ export default {
       }
       this.resetSelection();
       this.selected = book;
-      if (!(book.files || []).some((f) => f.format === 'EPUB')) {
-        this.chaptersErrorMsg = this.$t('epubSplit.noEpub');
+      if (!(book.files || []).some((f) => f.format === "EPUB")) {
+        this.chaptersErrorMsg = this.$t("epubSplit.noEpub");
         return;
       }
       await this.loadChapters();
     },
     async loadChapters() {
       this.chaptersLoading = true;
-      this.chaptersErrorMsg = '';
+      this.chaptersErrorMsg = "";
       try {
-        const rsp = await this.$backend('/toolbox/epub_split/chapters', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/epub_split/chapters", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ book_id: this.selected.id }),
         });
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           this.chapters = (rsp.data && rsp.data.chapters) || [];
         } else {
           this.chaptersErrorMsg = rsp.msg || rsp.err;
@@ -260,33 +321,37 @@ export default {
         const rangeNums = this.chapters.slice(start, end + 1).map((c) => c.num);
         const merged = new Set(this.selectedChapters);
         rangeNums.forEach((num) => merged.add(num));
-        this.selectedChapters = this.chapters.map((c) => c.num).filter((num) => merged.has(num));
+        this.selectedChapters = this.chapters
+          .map((c) => c.num)
+          .filter((num) => merged.has(num));
       } else {
         const idx = this.selectedChapters.indexOf(chapter.num);
         if (idx === -1) {
           this.selectedChapters = [...this.selectedChapters, chapter.num];
         } else {
-          this.selectedChapters = this.selectedChapters.filter((num) => num !== chapter.num);
+          this.selectedChapters = this.selectedChapters.filter(
+            (num) => num !== chapter.num,
+          );
         }
       }
       this.lastClickedChapterIndex = index;
     },
     async generateBook() {
       if (this.selectedChapters.length === 0) return;
-      this.errorMsg = '';
+      this.errorMsg = "";
       this.resultBook = null;
       this.processing = true;
       try {
-        const rsp = await this.$backend('/toolbox/epub_split/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/epub_split/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             book_id: this.selected.id,
             chapters: this.selectedChapters,
             use_first_chapter_cover: this.useFirstChapterCover,
           }),
         });
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           this.resultBook = rsp.data;
         } else {
           this.errorMsg = rsp.msg || rsp.err;
@@ -303,7 +368,7 @@ export default {
 
 <style scoped>
 .es-card {
-  border: 2px solid #90CAF9;
+  border: 2px solid #90caf9;
 }
 
 .es-book-list {
@@ -328,7 +393,7 @@ export default {
 
 .es-book-selected {
   background: rgba(144, 202, 249, 0.25) !important;
-  border: 1px solid #90CAF9;
+  border: 1px solid #90caf9;
 }
 
 .es-book-title {
@@ -360,7 +425,9 @@ export default {
 
 .es-fade-enter-active,
 .es-fade-leave-active {
-  transition: opacity 0.3s, transform 0.25s;
+  transition:
+    opacity 0.3s,
+    transform 0.25s;
 }
 .es-fade-enter,
 .es-fade-leave-to {

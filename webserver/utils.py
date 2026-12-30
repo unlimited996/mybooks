@@ -19,6 +19,10 @@ blocking_pool = ThreadPoolExecutor(max_workers=6 if perf.lite_on("LITE_POOLS_SMA
 # 阅读链路的毫秒级 calibre 查询（get_book_async）要排在网络任务后面，最坏等分钟级。
 calibre_pool = ThreadPoolExecutor(max_workers=2 if perf.lite_on("LITE_POOLS_SMALL") else int(loader.get_settings().get("CALIBRE_POOL_SIZE", 4)), thread_name_prefix="mybooks-calibre")
 
+# 邮件发送专用池：SMTP 单次最长阻塞 20s，且注册接口无频控；与 blocking_pool 隔离，
+# 避免 SMTP 慢/故障时占满联网任务池拖慢搜索、AI 请求等其它卸载任务。
+mail_pool = ThreadPoolExecutor(max_workers=2 if perf.lite_on("LITE_POOLS_SMALL") else 4, thread_name_prefix="mybooks-mail")
+
 
 def bind_threadpool_call(func, *args, **kwargs):
     """把「提交时刻的 contextvars 快照」绑定到调用上，返回可直接交给 run_in_executor 的
@@ -49,6 +53,18 @@ async def run_in_threadpool(func, *args, **kwargs):
     )
 
 
+async def run_in_mail_threadpool(func, *args, **kwargs):
+    """把 SMTP 发送等邮件阻塞任务丢到 mail_pool 执行并返回结果。
+
+    与 blocking_pool 隔离：SMTP 超时可达 20s，不能用邮件占满联网搜索/AI 任务池。
+    同样通过 bind_threadpool_call 带入请求上下文，且工作线程不得触碰 sqlite_session。
+    """
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        mail_pool, bind_threadpool_call(func, *args, **kwargs)
+    )
+
+
 # 匹配包含z-library的括号内容，例如 (z-library.sk, 1lib.sk, z-lib.sk)
 ZLIBRARY_PATTERN = re.compile(r'\([^)]*?(?:z-?lib(?:rary)?|1lib)[^)]*?\)', re.IGNORECASE)
 
@@ -68,6 +84,30 @@ def parse_date(date_str):
         except ValueError:
             continue
     return None
+
+
+def is_valid_isbn(isbn: Optional[str]) -> bool:
+    """Return whether isbn is a checksum-valid ISBN-10 or ISBN-13."""
+    if not isinstance(isbn, str):
+        return False
+
+    cleaned = re.sub(r"[\s-]", "", isbn).upper()
+    if len(cleaned) == 10:
+        if not cleaned[:9].isdigit() or cleaned[9] not in "0123456789X":
+            return False
+        digits = [int(char) for char in cleaned[:9]] + [
+            10 if cleaned[9] == "X" else int(cleaned[9])
+        ]
+        return sum((10 - index) * digit for index, digit in enumerate(digits)) % 11 == 0
+
+    if len(cleaned) == 13 and cleaned.isdigit() and cleaned.startswith(("978", "979")):
+        checksum = sum(
+            int(digit) * (1 if index % 2 == 0 else 3)
+            for index, digit in enumerate(cleaned)
+        )
+        return checksum % 10 == 0
+
+    return False
 
 
 def meta_writable_formats():

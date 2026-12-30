@@ -6,6 +6,7 @@ import time
 from webserver.i18n import _
 
 from webserver import loader, utils
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.meta_helper import guess_authors
 from webserver.plugins.meta.bookbarn_tags import BookBarnTags
 from webserver.services import AsyncService
@@ -154,6 +155,7 @@ class AutoFillService(AsyncService):
 
                     if refer_mi and refer_mi.cover_data is not None and refer_mi.title and refer_mi.title != "验证":
                         # 准备更新数据
+                        refer_mi = self._sanitize_refer_comments(refer_mi)
                         self.do_fill_tags(book_id, refer_mi, need_commit=False)
                         if len(refer_mi.tags) == 0 and len(mi.tags) == 0:
                             refer_mi.tags = self.guess_tags(refer_mi)
@@ -183,6 +185,12 @@ class AutoFillService(AsyncService):
                         translators = ",".join(_translators)
                         self.db.new_api.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
                     logging.info(_("自动更新书籍 id=[%d] 的信息，title=%s"), book_id, mi.title)
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        BookExploreIndexService.get().enqueue_book(book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after autofill failed book_id=%s", book_id)
                     self.count_done += 1
                 except Exception as err:
                     self.count_fail += 1
@@ -226,6 +234,18 @@ class AutoFillService(AsyncService):
         if only_tags:
             return mi
         return BookSearch.search_best_book(mi)
+
+    @staticmethod
+    def _sanitize_refer_comments(refer_mi):
+        """写入前对候选简介做白名单清洗（防外部信息源存储型 XSS）。"""
+        if refer_mi is None:
+            return refer_mi
+        if isinstance(refer_mi, dict):
+            if refer_mi.get("comments"):
+                refer_mi["comments"] = sanitize_book_comments(refer_mi["comments"])
+        elif getattr(refer_mi, "comments", None):
+            refer_mi.comments = sanitize_book_comments(refer_mi.comments)
+        return refer_mi
 
     def _apply_ext_link(self, book_id, mi, refer_mi):
         website = (getattr(refer_mi, "website", None) or "").strip()
@@ -347,6 +367,7 @@ class AutoFillService(AsyncService):
             logging.info(_("忽略更新书籍 id=%d : 无法获取封面"), book_id)
             return False
 
+        refer_mi = self._sanitize_refer_comments(refer_mi)
         # 自动填充tag
         self.do_fill_tags(book_id, refer_mi, need_commit=False)
         if len(refer_mi.tags) == 0 and len(mi.tags) == 0:
@@ -365,6 +386,12 @@ class AutoFillService(AsyncService):
         if _translators:
             translators = ",".join(_translators)
             self.db.new_api.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
+        try:
+            from webserver.services.book_explore_index_service import BookExploreIndexService
+
+            BookExploreIndexService.get().enqueue_book(book_id)
+        except Exception:
+            logging.exception("[book_explore_index] enqueue after autofill single failed book_id=%s", book_id)
         # Try to update author info auto
         if mi.authors and mi.authors[0] not in (u"佚名", u"未知", u"Unknown"):
             from webserver.services.book_barn import BookBarnService
@@ -395,6 +422,12 @@ class AutoFillService(AsyncService):
                 mi.tags = tags
                 if need_commit:
                     self.db.set_metadata(book_id, mi, ignore_errors=True)
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        BookExploreIndexService.get().enqueue_book(book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after autofill tags failed book_id=%s", book_id)
                 logging.info(_("自动更新书籍 id=[%d] 的标签，title=%s"), book_id, mi.title)
                 return True
             else:

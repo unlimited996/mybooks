@@ -96,6 +96,7 @@ class Reader(Base, SQLAlchemyMixin):
     username = Column(String(200))
     password = Column(String(200), default="")
     salt = Column(String(200))
+    guid = Column(String(64), default=lambda: secrets.token_hex(32), nullable=False, server_default="")
     name = Column(String(100))
     email = Column(String(200))
     avatar = Column(String(200))
@@ -149,8 +150,19 @@ class Reader(Base, SQLAlchemyMixin):
                     new_length = int(len(v) * shrink)
                     self.extra[k] = v[:new_length]
 
+    @staticmethod
+    def generate_guid() -> str:
+        return secrets.token_hex(32)
+
+    def ensure_guid(self) -> str:
+        if not str(self.guid or "").strip():
+            self.guid = self.generate_guid()
+            logging.info("[READER] guid generated reader_id=%s", self.id)
+        return self.guid
+
     def save(self):
         self.shrink_column_extra()
+        self.ensure_guid()
         result = super().save()
         from webserver.services.reader_cache import ReaderStatsCache
         ReaderStatsCache().set_allow_statistic(self.id, self.allow_statistic)
@@ -564,6 +576,7 @@ class Item(Base, SQLAlchemyMixin):
     book_count = Column(Integer, default=1, nullable=False)
     create_time = Column(DateTime)
     src_path = Column(String(4096), default="", nullable=False)
+    bottles = Column(Text, nullable=True)
 
     def __init__(self):
         super(Item, self).__init__()
@@ -984,6 +997,15 @@ class BookReview(Base, SQLAlchemyMixin):
     )
 
 
+class BookExploreIndexMeta(Base, SQLAlchemyMixin):
+    __tablename__ = "book_explore_index_meta"
+
+    book_id = Column(Integer, primary_key=True)
+    content_stamp = Column(String(40), nullable=False, default="")
+    source_modified = Column(String(64), nullable=False, default="")
+    indexed_at = Column(String(32), nullable=False, default="")
+
+
 class Device(Base, SQLAlchemyMixin):
     """用户阅读设备"""
 
@@ -1162,7 +1184,7 @@ class InstalledTool(Base, SQLAlchemyMixin):
     TYPE_TOOL = "tool"
 
     SOURCE_BUNDLED = "bundled"  # 随仓库自带（仅 builtin）
-    SOURCE_STORE = "store"      # 通过 mybooks.top 商店安装/更新；ENABLE_TOOLBOX_STORE=False（默认）时商店索引恒为空，实际不会产生此来源的记录
+    SOURCE_STORE = "store"      # 通过 mybooks.top 商店安装/更新（工具商店始终开启）
     SOURCE_DEV = "dev"          # 开发者模式本地 zip 上传安装/更新
 
     tool_id = Column(String(128), primary_key=True)
@@ -1603,12 +1625,14 @@ _NEW_TABLES_AUTO_ENSURE = (
     KoreaderPosition,
     EmailImportState,
     EmailImportItem,
+    BookExploreIndexMeta,
 )
 
 
 def ensure_new_tables(engine):
     Base.metadata.create_all(engine, tables=[m.__table__ for m in _NEW_TABLES_AUTO_ENSURE], checkfirst=True)
     _ensure_reader_auth_columns(engine)
+    _ensure_item_bottles_column(engine)
     try:
         inspector = inspect(engine)
         if "email_import_items" not in inspector.get_table_names():
@@ -1623,6 +1647,21 @@ def ensure_new_tables(engine):
         logging.warning("Failed to ensure email_import_items.sole column: %s", err)
 
 
+def _ensure_item_bottles_column(engine):
+    try:
+        inspector = inspect(engine)
+        if Item.__tablename__ not in inspector.get_table_names():
+            return
+        columns = {col["name"] for col in inspector.get_columns(Item.__tablename__)}
+        if "bottles" in columns:
+            return
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE items ADD COLUMN bottles TEXT"))
+        logging.info("Added items.bottles column")
+    except Exception as err:
+        logging.warning("Failed to ensure items.bottles column: %s", err)
+
+
 def _ensure_reader_auth_columns(engine):
     definitions = {
         "auth_version": "INTEGER NOT NULL DEFAULT 0",
@@ -1630,6 +1669,7 @@ def _ensure_reader_auth_columns(engine):
         "reset_expires_at": "DATETIME",
         "reset_used_at": "DATETIME",
         "reset_requested_at": "DATETIME",
+        "guid": "VARCHAR(64) NOT NULL DEFAULT ''",
     }
     try:
         inspector = inspect(engine)

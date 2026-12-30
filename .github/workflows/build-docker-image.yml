@@ -1,0 +1,283 @@
+name: Build and Push Docker Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      myreader_branch:
+        description: "MyReader 分支（留空使用最新 release tag；没有 release 时使用最新 tag）"
+        required: false
+        default: ""
+      push_latest:
+        description: "同时推送 latest 标签"
+        type: boolean
+        required: false
+        default: false
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - ".github/workflows/build-docker-image.yml"
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-docker-image
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/poxenstudio/mybooks
+  # Optional repository variable; unset defaults to Docker Hub in the build step.
+  DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: app
+        run: npm run lint
+
+      - name: Install Playwright Chromium
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+
+      - name: Run frontend E2E
+        working-directory: app
+        run: npm run test:e2e
+
+      - name: Build SPA
+        working-directory: app
+        run: npm run build-spa
+
+  docker-build:
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Check out Docker build submodules
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --depth 1 \
+            third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
+
+      - name: Prepare MyReader placeholder for image validation
+        run: |
+          mkdir -p myreader-dist
+          printf '<!doctype html><title>myreader</title>\n' > myreader-dist/index.html
+
+      - name: Set up QEMU
+        run: docker run --privileged --rm tonistiigi/binfmt:latest --install arm64
+
+      - name: Set up Docker Buildx
+        run: |
+          docker buildx create --name mybooks-validate --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Log in to GitHub Container Registry
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build production image for amd64 and arm64
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker_registry="${DOCKER_REGISTRY:-docker.io}"
+          docker buildx build \
+            --file Dockerfile \
+            --target production \
+            --platform linux/amd64,linux/arm64 \
+            --output type=oci,dest=/tmp/mybooks-production.tar \
+            --build-arg "DOCKER_REGISTRY=$docker_registry" \
+            --build-arg BASE_IMAGE=ghcr.io/poxenstudio/mybooks_base:latest \
+            --build-arg BUILD_COUNTRY=CN \
+            --build-arg "GIT_VERSION=$GITHUB_REF_NAME" \
+            .
+
+  build:
+    needs: frontend
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" fetch --depth 1 origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --depth 1 \
+            third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
+
+      - name: Resolve MyReader ref
+        id: myreader
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYREADER_BRANCH: ${{ inputs.myreader_branch }}
+        run: |
+          if [ -n "$MYREADER_BRANCH" ]; then
+            if ! git check-ref-format "refs/heads/$MYREADER_BRANCH"; then
+              echo "Invalid MyReader branch: $MYREADER_BRANCH" >&2
+              exit 1
+            fi
+            ref="refs/heads/$MYREADER_BRANCH"
+          else
+            tag=$(gh api 'repos/PoxenStudio/myreader/releases?per_page=100' --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // empty')
+            if [ -z "$tag" ]; then
+              tag=$(gh api 'repos/PoxenStudio/myreader/tags?per_page=1' --jq '.[0].name // empty')
+            fi
+            if [ -z "$tag" ]; then
+              echo "No MyReader release or tag was found." >&2
+              exit 1
+            fi
+            ref="refs/tags/$tag"
+          fi
+          echo "Building MyReader from $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Check out MyReader
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ steps.myreader.outputs.ref }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir -p myreader
+          cd myreader
+          git init -q .
+          git remote add origin https://github.com/PoxenStudio/myreader.git
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" fetch --depth 1 origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --recursive
+
+      - name: Install Node.js 24 and pnpm 11
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://nodejs.org/dist/latest-v24.x
+          sums="$RUNNER_TEMP/SHASUMS256.txt"
+          curl -fsSL "$base/SHASUMS256.txt" -o "$sums"
+          archive=$(awk '$2 ~ /^node-v24\..*-linux-x64\.tar\.xz$/ { print $2; exit }' "$sums")
+          if [ -z "$archive" ]; then
+            echo "No Node.js 24 linux-x64 archive found." >&2
+            exit 1
+          fi
+          expected=$(awk -v name="$archive" '$2 == name { print $1; exit }' "$sums")
+          if [ -z "$expected" ]; then
+            echo "No checksum found for $archive." >&2
+            exit 1
+          fi
+          curl -fsSL "$base/$archive" -o "$RUNNER_TEMP/$archive"
+          printf '%s  %s\n' "$expected" "$RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/node24"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/node24" --strip-components=1
+          echo "$RUNNER_TEMP/node24/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/node24/bin:$PATH"
+          npm install --global pnpm@11
+          node --version
+          pnpm --version
+
+      - name: Install MyReader dependencies
+        working-directory: ${{ runner.temp }}/myreader
+        run: pnpm install --frozen-lockfile
+
+      - name: Build MyReader Docker distribution
+        working-directory: ${{ runner.temp }}/myreader/app
+        run: pnpm build-docker-dist
+
+      - name: Copy MyReader distribution
+        run: rsync -a --delete "$RUNNER_TEMP/myreader/app/myreader-dist/" myreader-dist/
+
+      - name: Set up QEMU
+        run: docker run --privileged --rm tonistiigi/binfmt:latest --install arm64
+
+      - name: Set up Docker Buildx
+        run: |
+          docker buildx create --name mybooks-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Log in to GitHub Container Registry
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push
+        shell: bash
+        env:
+          PUSH_LATEST: ${{ inputs.push_latest }}
+        run: |
+          set -euo pipefail
+          docker_registry="${DOCKER_REGISTRY:-docker.io}"
+          ref_tag="${GITHUB_REF_NAME,,}"
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            ref_tag="${ref_tag#v}"
+          fi
+          ref_tag="${ref_tag//\//-}"
+          ref_tag=$(printf '%s' "$ref_tag" | sed -E 's/[^a-z0-9_.-]/-/g')
+          ref_tag="${ref_tag:0:128}"
+          if [[ ! "$ref_tag" =~ ^[a-z0-9_] ]]; then
+            ref_tag="ref-$ref_tag"
+          fi
+          tags=(--tag "$IMAGE_NAME:sha-${GITHUB_SHA:0:7}")
+          if [ "$ref_tag" != "latest" ] && [ "$ref_tag" != "sha-${GITHUB_SHA:0:7}" ]; then
+            tags+=(--tag "$IMAGE_NAME:$ref_tag")
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "release" ] || [ "${PUSH_LATEST:-}" = "true" ]; then
+            tags+=(--tag "$IMAGE_NAME:latest")
+          fi
+          printf 'Publishing tags:\n'
+          for ((i = 1; i < ${#tags[@]}; i += 2)); do
+            printf '  %s\n' "${tags[$i]}"
+          done
+          docker buildx build \
+            --file Dockerfile \
+            --target production \
+            --platform linux/amd64,linux/arm64 \
+            --push \
+            --build-arg "DOCKER_REGISTRY=$docker_registry" \
+            --build-arg BASE_IMAGE=ghcr.io/poxenstudio/mybooks_base:latest \
+            --build-arg BUILD_COUNTRY=CN \
+            --build-arg "GIT_VERSION=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            "${tags[@]}" \
+            --cache-from "type=registry,ref=$IMAGE_NAME:buildcache" \
+            --cache-to "type=registry,ref=$IMAGE_NAME:buildcache,mode=max" \
+            .

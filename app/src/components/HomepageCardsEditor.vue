@@ -1,7 +1,7 @@
 <template>
   <div class="homepage-cards-editor pl-6">
     <div class="d-flex align-center mb-2">
-      <v-icon small class="mr-2">mdi-view-grid-outline</v-icon>
+      <v-icon size="small" class="mr-2">mdi-view-grid-outline</v-icon>
       <span class="text-body-1">{{ $t("settings.homepage_order_title") }}</span>
     </div>
     <v-list class="homepage-section-list">
@@ -10,81 +10,108 @@
         :key="section"
         class="px-0"
         :class="{ 'homepage-section-drag-over': dragOverSection === section }"
-        @dragover.prevent.native="onSectionDragOver(section)"
-        @dragleave.native="onSectionDragLeave(section)"
-        @drop.prevent.native="onSectionDrop(section)"
+        @dragover.prevent="onSectionDragOver(section)"
+        @dragleave="onSectionDragLeave(section)"
+        @drop.prevent="onSectionDrop(section)"
       >
-        <v-list-item-action class="mr-1">
-          <v-icon
-            small
-            class="homepage-section-handle"
-            draggable="true"
-            @click.stop
-            @dragstart.native="onSectionDragStart(section, $event)"
-            @dragend.native="onSectionDragEnd"
-          >mdi-drag</v-icon>
-        </v-list-item-action>
-        <v-list-item-action class="mr-2">
-          <v-checkbox
-            :input-value="isEnabled(section)"
-            hide-details
-            dense
-            class="mt-0"
-            @change="toggleSection(section)"
-          ></v-checkbox>
-        </v-list-item-action>
-        <v-list-item-icon class="mr-2">
-          <v-icon small>{{ sectionIcon(section) }}</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text--secondary">{{ sectionTitle(section) }}</v-list-item-title>
-        </v-list-item-content>
-        <div class="homepage-section-actions">
-          <v-btn
-            v-if="!isBuiltin(section)"
-            icon
-            x-small
-            color="error"
-            class="homepage-section-delete"
-            :title="$t('settings.homepage_card_delete')"
-            @click.stop="removeCardBySection(section)"
-          >
-            <v-icon small>mdi-delete-outline</v-icon>
-          </v-btn>
-          <v-btn icon x-small :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)">
-            <v-icon small>mdi-chevron-up</v-icon>
-          </v-btn>
-          <v-btn icon x-small :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)">
-            <v-icon small>mdi-chevron-down</v-icon>
-          </v-btn>
+        <template #prepend>
+          <div class="d-flex align-center">
+            <v-icon
+              size="small"
+              class="homepage-section-handle mr-1"
+              draggable="true"
+              @click.stop
+              @dragstart="onSectionDragStart(section, $event)"
+              @dragend="onSectionDragEnd"
+              >mdi-drag</v-icon
+            >
+            <v-checkbox
+              :model-value="isEnabled(section)"
+              hide-details
+              density="compact"
+              class="mt-0 mr-2"
+              @update:model-value="toggleSection(section)"
+            ></v-checkbox>
+            <v-icon size="small" class="mr-2">{{
+              sectionIcon(section)
+            }}</v-icon>
+          </div>
+        </template>
+        <div class="homepage-section-row">
+          <v-list-item-title class="text-medium-emphasis">{{
+            sectionTitle(section)
+          }}</v-list-item-title>
+          <div class="homepage-section-actions">
+            <v-btn
+              v-if="!isBuiltin(section)"
+              icon
+              size="x-small"
+              color="error"
+              class="homepage-section-delete"
+              :title="$t('settings.homepage_card_delete')"
+              @click.stop="removeCardBySection(section)"
+              variant="text"
+            >
+              <v-icon size="small">mdi-delete-outline</v-icon>
+            </v-btn>
+            <v-btn
+              icon
+              size="x-small"
+              :disabled="idx === 0"
+              :title="$t('settings.homepage_move_up')"
+              @click="moveSection(section, -1)"
+              variant="text"
+            >
+              <v-icon size="small">mdi-chevron-up</v-icon>
+            </v-btn>
+            <v-btn
+              icon
+              size="x-small"
+              :disabled="idx === visibleOrder.length - 1"
+              :title="$t('settings.homepage_move_down')"
+              @click="moveSection(section, 1)"
+              variant="text"
+            >
+              <v-icon size="small">mdi-chevron-down</v-icon>
+            </v-btn>
+          </div>
         </div>
       </v-list-item>
     </v-list>
 
-    <p class="text-caption grey--text mt-2 mb-0">
+    <p class="text-caption text-medium-emphasis mt-2 mb-0">
       {{ $t("settings.homepage_order_hint") }}
     </p>
 
-    <v-card outlined class="homepage-custom-add mt-6">
+    <v-card variant="outlined" class="homepage-custom-add mt-6">
       <v-card-text class="pb-3">
         <div class="d-flex align-center mb-3">
-          <v-icon small class="mr-2">mdi-plus-circle-outline</v-icon>
-          <span class="text-body-2">{{ $t("settings.homepage_add_card") }}</span>
+          <v-icon size="small" class="mr-2">mdi-plus-circle-outline</v-icon>
+          <span class="text-body-2">{{
+            $t("settings.homepage_add_card")
+          }}</span>
           <v-spacer></v-spacer>
-          <v-btn small color="primary" :disabled="!canAdd" @click="addCard">
-            <v-icon left small>mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
+          <v-btn
+            size="small"
+            color="primary"
+            :disabled="!canAdd"
+            @click="addCard"
+          >
+            <v-icon start size="small">mdi-plus</v-icon
+            >{{ $t("settings.homepage_add_confirm") }}
           </v-btn>
         </div>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="12" sm="2">
             <v-select
               v-model="draft.type"
               :items="typeOptions"
               :label="$t('settings.homepage_card_type')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-              @change="onTypeChange"
+              @update:model-value="onTypeChange"
+              item-title="text"
             ></v-select>
           </v-col>
           <v-col cols="12" :sm="draft.type === 'keyword' ? 4 : 6">
@@ -93,20 +120,21 @@
               v-model="draft.value"
               :items="valueItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
               @focus="onValueFocus"
-              @update:search-input="onDraftSearch"
+              @update:search="onDraftSearch"
+              item-title="text"
             ></v-combobox>
             <v-text-field
               v-else-if="draft.type === 'keyword'"
               v-model="draft.value"
               :label="$t('settings.homepage_card_value')"
               :placeholder="$t('settings.homepage_card_keyword_placeholder')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
             ></v-text-field>
@@ -115,18 +143,20 @@
               v-model="draft.value"
               :items="languageItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
+              item-title="text"
             ></v-select>
             <v-select
               v-else
               v-model="draft.value"
               :items="ratingItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
+              item-title="text"
             ></v-select>
           </v-col>
           <v-col v-if="draft.type === 'keyword'" cols="6" sm="2">
@@ -134,9 +164,10 @@
               v-model="draft.match"
               :items="matchOptions"
               :label="$t('settings.homepage_card_match')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
+              item-title="text"
             ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
@@ -144,9 +175,10 @@
               v-model="draft.sort"
               :items="sortOptions"
               :label="$t('settings.homepage_card_sort')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
+              item-title="text"
             ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
@@ -154,13 +186,17 @@
               v-model="draft.limit"
               :items="limitOptions"
               :label="$t('settings.homepage_card_limit')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
+              item-title="text"
             ></v-select>
           </v-col>
         </v-row>
-        <p v-if="draft.type === 'keyword'" class="caption grey--text mt-2 mb-0">
+        <p
+          v-if="draft.type === 'keyword'"
+          class="text-caption text-medium-emphasis mt-2 mb-0"
+        >
           {{ $t("settings.homepage_card_keyword_hint") }}
         </p>
       </v-card-text>
@@ -196,7 +232,7 @@ const TYPE_ICONS = {
 export default {
   name: "HomepageCardsEditor",
   props: {
-    value: {
+    modelValue: {
       type: Object,
       default: null,
     },
@@ -209,7 +245,7 @@ export default {
   },
   data() {
     return {
-      local: normalizeHomepageConfig(this.value),
+      local: normalizeHomepageConfig(this.modelValue),
       emitting: false,
       dragSection: null,
       dragOverSection: null,
@@ -234,10 +270,15 @@ export default {
   },
   computed: {
     visibleOrder() {
-      return this.local.order.filter((section) => this.moduleOn(SECTION_MODULE[section]));
+      return this.local.order.filter((section) =>
+        this.moduleOn(SECTION_MODULE[section]),
+      );
     },
     canAdd() {
-      return this.local.custom.length < this.maxCustomCards && !!String(this.draft.value || "").trim();
+      return (
+        this.local.custom.length < this.maxCustomCards &&
+        !!String(this.draft.value || "").trim()
+      );
     },
     valueFromList() {
       return ["author", "tag", "series"].includes(this.draft.type);
@@ -254,7 +295,9 @@ export default {
       }));
     },
     sortOptions() {
-      return CUSTOM_SORTS.filter((sort) => sort !== "series" || this.draft.type === "series").map((sort) => ({
+      return CUSTOM_SORTS.filter(
+        (sort) => sort !== "series" || this.draft.type === "series",
+      ).map((sort) => ({
         value: sort,
         text: this.$t("settings.homepage_sort_" + sort),
       }));
@@ -276,7 +319,7 @@ export default {
     },
   },
   watch: {
-    value: {
+    modelValue: {
       deep: true,
       handler(val) {
         if (this.emitting) return;
@@ -289,9 +332,9 @@ export default {
     local: {
       deep: true,
       handler(val) {
-        if (JSON.stringify(val) === JSON.stringify(this.value)) return;
+        if (JSON.stringify(val) === JSON.stringify(this.modelValue)) return;
         this.emitting = true;
-        this.$emit("input", JSON.parse(JSON.stringify(val)));
+        this.$emit("update:modelValue", JSON.parse(JSON.stringify(val)));
         this.$nextTick(() => {
           this.emitting = false;
         });
@@ -301,8 +344,10 @@ export default {
   mounted() {
     this.loadLanguages();
   },
-  beforeDestroy() {
-    Object.keys(this.searchTimers).forEach((key) => clearTimeout(this.searchTimers[key]));
+  beforeUnmount() {
+    Object.keys(this.searchTimers).forEach((key) =>
+      clearTimeout(this.searchTimers[key]),
+    );
   },
   methods: {
     moduleOn(moduleId) {
@@ -321,7 +366,9 @@ export default {
         return meta ? this.$t(meta.label) : section;
       }
       const card = this.cardForSection(section);
-      return card ? sectionLabel(card, (key, params) => this.$t(key, params)) : section;
+      return card
+        ? sectionLabel(card, (key, params) => this.$t(key, params))
+        : section;
     },
     sectionIcon(section) {
       if (BUILTIN_SECTIONS.includes(section)) {
@@ -343,7 +390,9 @@ export default {
       if (this.isEnabled(section)) {
         this.local.hidden = this.local.hidden.concat([section]);
       } else {
-        this.local.hidden = this.local.hidden.filter((item) => item !== section);
+        this.local.hidden = this.local.hidden.filter(
+          (item) => item !== section,
+        );
       }
     },
     moveSection(section, delta) {
@@ -352,7 +401,8 @@ export default {
       const visible = this.visibleOrder;
       const fromVisible = visible.indexOf(section);
       const toVisible = fromVisible + delta;
-      if (fromVisible < 0 || toVisible < 0 || toVisible >= visible.length) return;
+      if (fromVisible < 0 || toVisible < 0 || toVisible >= visible.length)
+        return;
       const order = this.local.order.slice();
       const from = order.indexOf(section);
       if (from < 0) return;
@@ -421,49 +471,60 @@ export default {
       const seq = this.searchSeq[key] + 1;
       this.searchSeq[key] = seq;
       this.searchTimers[key] = setTimeout(() => {
-        const url = key === "author"
-          ? "/authors/search?limit=30&q=" + encodeURIComponent(query)
-          : "/tags/search?limit=30&q=" + encodeURIComponent(query);
-        this.$backend(url).then((rsp) => {
-          if (seq !== this.searchSeq[key]) return;
-          if (rsp.err !== "ok") return;
-          const items = key === "author" ? rsp.authors : rsp.tags;
-          const names = (items || []).map((item) => item.name);
-          if (key === "author") this.authorItems = names;
-          else this.tagItems = names;
-        }).catch(() => {
-          // 联想输入失败不该弹全局错误，也不是致命问题
-        });
+        const url =
+          key === "author"
+            ? "/authors/search?limit=30&q=" + encodeURIComponent(query)
+            : "/tags/search?limit=30&q=" + encodeURIComponent(query);
+        this.$backend(url)
+          .then((rsp) => {
+            if (seq !== this.searchSeq[key]) return;
+            if (rsp.err !== "ok") return;
+            const items = key === "author" ? rsp.authors : rsp.tags;
+            const names = (items || []).map((item) => item.name);
+            if (key === "author") this.authorItems = names;
+            else this.tagItems = names;
+          })
+          .catch(() => {
+            // 联想输入失败不该弹全局错误，也不是致命问题
+          });
       }, 300);
     },
     loadSeries() {
       // 丛书列表可能上千条（/series?show=all 一次返回全部），第一次用到再拉，失败允许重试
       if (this.seriesLoaded || this.seriesLoading) return;
       this.seriesLoading = true;
-      this.$backend("/series?show=all").then((rsp) => {
-        this.seriesLoading = false;
-        if (rsp.err === "ok") {
-          this.seriesItems = (rsp.items || []).map((item) => item.name);
-          this.seriesLoaded = true;
-        }
-      }).catch(() => {
-        this.seriesLoading = false;
-      });
+      this.$backend("/series?show=all")
+        .then((rsp) => {
+          this.seriesLoading = false;
+          if (rsp.err === "ok") {
+            this.seriesItems = (rsp.items || []).map((item) => item.name);
+            this.seriesLoaded = true;
+          }
+        })
+        .catch(() => {
+          this.seriesLoading = false;
+        });
     },
     loadLanguages() {
-      this.$backend("/language?show=all").then((rsp) => {
-        if (rsp.err === "ok") this.languageItems = (rsp.items || []).map((item) => item.name);
-      }).catch(() => {
-        // 语言列表拿不到时仍可手填，静默失败
-      });
+      this.$backend("/language?show=all")
+        .then((rsp) => {
+          if (rsp.err === "ok")
+            this.languageItems = (rsp.items || []).map((item) => item.name);
+        })
+        .catch(() => {
+          // 语言列表拿不到时仍可手填，静默失败
+        });
     },
     addCard() {
       if (!this.canAdd) return;
-      const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const id =
+        "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const card = {
         id,
         type: this.draft.type,
-        value: String(this.draft.value || "").trim().slice(0, MAX_VALUE_LEN),
+        value: String(this.draft.value || "")
+          .trim()
+          .slice(0, MAX_VALUE_LEN),
         sort: this.draft.sort,
         limit: this.draft.limit,
       };
@@ -487,7 +548,9 @@ export default {
     },
     removeCard(card) {
       const section = cardSectionKey(card);
-      this.local.custom = this.local.custom.filter((item) => item.id !== card.id);
+      this.local.custom = this.local.custom.filter(
+        (item) => item.id !== card.id,
+      );
       this.local.order = this.local.order.filter((item) => item !== section);
       this.local.hidden = this.local.hidden.filter((item) => item !== section);
     },
@@ -508,13 +571,18 @@ export default {
   cursor: grabbing;
 }
 
-/* 顺序列表右侧操作区：删除（仅自定义卡片）+ 上移/下移，统一排成一行 */
+.homepage-section-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .homepage-section-actions {
   display: flex;
   flex-direction: row;
   align-items: center;
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 8px;
   white-space: nowrap;
 }
 
@@ -523,7 +591,7 @@ export default {
 }
 
 .homepage-section-drag-over {
-  outline: 2px dashed #1976d2;
+  outline: 2px dashed var(--at-color-primary);
   outline-offset: -2px;
 }
 

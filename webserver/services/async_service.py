@@ -179,6 +179,11 @@ class AsyncService(metaclass=SingletonType):
                 ALTER TABLE items ADD COLUMN src_path STRING(4096) DEFAULT ''
             """))
             changed = True
+        if "bottles" not in columns:
+            self.session.execute(text("""
+                ALTER TABLE items ADD COLUMN bottles TEXT
+            """))
+            changed = True
         return need_sync_item_time, changed
 
     def adjust_reader_table(self):
@@ -239,6 +244,12 @@ class AsyncService(metaclass=SingletonType):
             """))
             self.session.execute(text("""
                 ALTER TABLE readers ADD COLUMN allow_review BOOLEAN DEFAULT 1
+            """))
+            changed = True
+
+        if "guid" not in columns:
+            self.session.execute(text("""
+                ALTER TABLE readers ADD COLUMN guid VARCHAR(64) NOT NULL DEFAULT ''
             """))
             changed = True
         return changed
